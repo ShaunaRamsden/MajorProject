@@ -1,0 +1,68 @@
+export interface Apprentice {
+  id: string
+  preferredName: string
+  fullName: string
+  programme: string
+  level: number
+}
+
+export interface AcademicRecord {
+  id: string
+  apprenticeId: string
+  module: string
+  assessment: string
+  markedOn: string
+  mark: number
+}
+
+export interface Certification {
+  id: string
+  apprenticeId: string
+  name: string
+  provider: string
+  status: 'achieved' | 'in-progress' | 'planned'
+}
+
+export interface Skill {
+  id: string
+  name: string
+  kind: 'Knowledge' | 'Skill' | 'Behaviour'
+}
+
+export interface ApprenticeSkill {
+  id: string
+  apprenticeId: string
+  skillId: string
+  stage: 'evidenced' | 'developing' | 'planned'
+  updatedOn: string
+}
+
+export interface Milestone {
+  id: string
+  apprenticeId: string
+  title: string
+  category: 'Academic' | 'Certification' | 'Portfolio'
+  dueOn: string
+  completedOn: string | null
+}
+
+export type MilestoneState = 'Complete' | 'Overdue' | 'Upcoming'
+
+export interface ProgressReview {
+  id: string
+  apprenticeId: string
+  title: string
+  reviewer: string
+  scheduledOn: string
+  status: 'scheduled' | 'complete'
+}
+
+export interface ApprenticeProgress {
+  apprentice: Apprentice
+  academicRecords: readonly AcademicRecord[]
+  certifications: readonly Certification[]
+  skills: readonly Skill[]
+  apprenticeSkills: readonly ApprenticeSkill[]
+  milestones: readonly Milestone[]
+  reviews: readonly ProgressReview[]
+}

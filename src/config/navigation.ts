@@ -1,0 +1,16 @@
+import {
+  Award, CalendarDays, ChartNoAxesCombined, ClipboardList, GraduationCap, LayoutDashboard,
+  ListChecks, Settings, Users,
+} from 'lucide-react'
+
+export const navigation = [
+  { path: '/', title: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'My progress' },
+  { path: '/academic', title: 'Academic Progress', label: 'Academic progress', icon: GraduationCap, group: 'My progress' },
+  { path: '/deadlines', title: 'Deadlines and Milestones', label: 'Deadlines & milestones', icon: CalendarDays, group: 'My progress' },
+  { path: '/certifications', title: 'Certifications', label: 'Certifications', icon: Award, group: 'My progress' },
+  { path: '/skills', title: 'Skills and KSBs', label: 'Skills & KSBs', icon: ListChecks, group: 'My progress' },
+  { path: '/reviews', title: 'Progress Reviews', label: 'Progress reviews', icon: ClipboardList, group: 'My progress' },
+  { path: '/manager', title: 'Manager Dashboard', label: 'Manager dashboard', icon: Users, group: 'Workspace' },
+  { path: '/analytics', title: 'Analytics and Reporting', label: 'Analytics & reporting', icon: ChartNoAxesCombined, group: 'Workspace' },
+  { path: '/settings', title: 'Settings', label: 'Settings', icon: Settings, group: 'Workspace' },
+] as const

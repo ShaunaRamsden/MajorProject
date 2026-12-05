@@ -1,0 +1,88 @@
+import { CalendarDays, Menu, PanelLeftClose, PanelLeftOpen, Route, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { navigation } from '../config/navigation'
+import { formatDate } from '../utils/dates'
+import type { Apprentice } from '../models/progress'
+
+export function AppLayout({ apprentice, today }: { apprentice?: Apprentice; today?: string }) {
+  const [collapsed, setCollapsed] = useState(false)
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const activeRoute = navigation.find((item) => item.path === pathname)
+  const main = useRef<HTMLElement>(null)
+  const mobileToggle = useRef<HTMLButtonElement>(null)
+  const previousPath = useRef(pathname)
+  const initials = apprentice?.fullName.split(' ').map((word) => word[0]).slice(0, 2).join('')
+
+  useEffect(() => {
+    document.title = `${activeRoute?.title ?? 'Page not found'} | APSI`
+    if (previousPath.current !== pathname) main.current?.focus()
+    previousPath.current = pathname
+  }, [activeRoute, pathname])
+
+  return (
+    <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`}>
+      <a className="skip-link" href="#main-content" onClick={(event) => {
+        event.preventDefault()
+        main.current?.focus()
+      }}>Skip to main content</a>
+      <header className="topbar">
+        <div className="topbar-location">
+          <button type="button" ref={mobileToggle} className="mobile-toggle" aria-controls="app-sidebar"
+            aria-expanded={open} aria-label={open ? 'Close navigation' : 'Open navigation'}
+            onClick={() => setOpen(!open)}>
+            {open ? <X size={21} /> : <Menu size={21} />}
+          </button>
+          <span>{activeRoute?.label ?? 'Page not found'}</span>
+        </div>
+        <div className="topbar-actions">
+          {today && <div className="header-date"><CalendarDays size={16} aria-hidden="true" /><time dateTime={today}>{formatDate(today)}</time></div>}
+          <span className="demo-label"><span aria-hidden="true" />Demo data</span>
+          {apprentice && <div className="avatar" aria-label={apprentice.fullName} role="img" title={apprentice.fullName}>{initials}</div>}
+        </div>
+      </header>
+      <aside id="app-sidebar" className={`sidebar${open ? ' sidebar-open' : ''}`}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && open) {
+            setOpen(false)
+            mobileToggle.current?.focus()
+          }
+        }}>
+        <div className="brand">
+          <span className="brand-icon" aria-hidden="true"><Route size={22} /></span>
+          <div className="sidebar-label"><strong>APSI</strong><span>Apprenticeship workspace</span></div>
+        </div>
+        <nav aria-label="Main navigation">
+          {(['My progress', 'Workspace'] as const).map((group) => (
+            <div className="nav-group" key={group}>
+              <p className="nav-heading" aria-hidden="true">{group}</p>
+              {navigation.filter((item) => item.group === group).map(({ path, label, icon: Icon }) => (
+                <NavLink key={path} to={path} end aria-label={label} title={collapsed ? label : undefined}
+                  onClick={() => {
+                    if (open) {
+                      setOpen(false)
+                      main.current?.focus()
+                    }
+                  }}>
+                  <Icon size={19} aria-hidden="true" /><span className="sidebar-label">{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <button type="button" className="collapse-toggle" aria-controls="app-sidebar"
+            aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : undefined}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+            <span className="sidebar-label">Collapse sidebar</span>
+          </button>
+        </div>
+      </aside>
+      <main id="main-content" ref={main} tabIndex={-1} className="main-content">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
