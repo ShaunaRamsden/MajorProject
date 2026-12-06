@@ -1,13 +1,35 @@
-import { CalendarDays, Menu, PanelLeftClose, PanelLeftOpen, Route, X } from 'lucide-react'
+import { CalendarDays, Menu, Moon, PanelLeftClose, PanelLeftOpen, Route, Sun, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { navigation } from '../config/navigation'
 import { formatDate } from '../utils/dates'
 import type { Apprentice } from '../models/progress'
 
+const themeKey = 'apsi-theme'
+
+function readTheme() {
+  try {
+    return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
 export function AppLayout({ apprentice, today }: { apprentice?: Apprentice; today?: string }) {
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
+  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
+  const dark = theme === 'dark'
+
+  function toggleTheme() {
+    const next = dark ? 'light' : 'dark'
+    setTheme(next)
+    try {
+      localStorage.setItem(themeKey, next)
+    } catch {
+      // The theme still works for this visit if browser storage is unavailable.
+    }
+  }
   const { pathname } = useLocation()
   const activeRoute = navigation.find((item) => item.path === pathname)
   const main = useRef<HTMLElement>(null)
@@ -22,7 +44,7 @@ export function AppLayout({ apprentice, today }: { apprentice?: Apprentice; toda
   }, [activeRoute, pathname])
 
   return (
-    <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`}>
+    <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`} data-theme={theme}>
       <a className="skip-link" href="#main-content" onClick={(event) => {
         event.preventDefault()
         main.current?.focus()
@@ -38,6 +60,10 @@ export function AppLayout({ apprentice, today }: { apprentice?: Apprentice; toda
         </div>
         <div className="topbar-actions">
           {today && <div className="header-date"><CalendarDays size={16} aria-hidden="true" /><time dateTime={today}>{formatDate(today)}</time></div>}
+          <button type="button" className="theme-toggle" aria-label="Dark mode"
+            aria-pressed={dark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>
+            {dark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
+          </button>
           <span className="demo-label"><span aria-hidden="true" />Demo data</span>
           {apprentice && <div className="avatar" aria-label={apprentice.fullName} role="img" title={apprentice.fullName}>{initials}</div>}
         </div>
