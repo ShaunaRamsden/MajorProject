@@ -3,15 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "^20.19.0 || ^22.13.0 || >=24.0.0" },
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
   "scripts": {
     "dev": "vite",
+    "dev:power-apps": "vite --mode power-apps",
     "build": "tsc --noEmit && vite build",
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@microsoft/power-apps": "1.6.0",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -19,6 +23,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@microsoft/power-apps-cli": "1.4.2",
+    "@microsoft/power-apps-vite": "1.0.13",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.0.0",

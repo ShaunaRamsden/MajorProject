@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "appId": "0e315759-2268-4ada-9eb5-ebafa3bcfa12",
+  "appDisplayName": "Apprenticeship Progress and Skills Intelligence",
+  "region": "prod",
+  "appType": "CodeApp",
+  "environmentId": "04794686-4b48-e190-8293-d9a854d9af4f",
+  "description": " ",
+  "buildPath": "./dist",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:5173",
+  "logoPath": "Default",
+  "connectionReferences": {},
+  "databaseReferences": {}
+}
