@@ -11,5 +11,46 @@
   "localAppUrl": "http://localhost:5173",
   "logoPath": "Default",
   "connectionReferences": {},
-  "databaseReferences": {}
+  "databaseReferences": {
+    "default.cds": {
+      "dataSources": {
+        "apprentices": {
+          "entitySetName": "shaunar_apprentices",
+          "logicalName": "shaunar_apprentice",
+          "isHidden": false
+        },
+        "academicassessmentrecords": {
+          "entitySetName": "shaunar_academicassessmentrecords",
+          "logicalName": "shaunar_academicassessmentrecord",
+          "isHidden": false
+        },
+        "apprenticemilestones": {
+          "entitySetName": "shaunar_apprenticemilestones",
+          "logicalName": "shaunar_apprenticemilestone",
+          "isHidden": false
+        },
+        "certificationrecords": {
+          "entitySetName": "shaunar_certificationrecords",
+          "logicalName": "shaunar_certificationrecord",
+          "isHidden": false
+        },
+        "skills": {
+          "entitySetName": "shaunar_skills",
+          "logicalName": "shaunar_skill",
+          "isHidden": false
+        },
+        "apprenticeskills": {
+          "entitySetName": "shaunar_apprenticeskills",
+          "logicalName": "shaunar_apprenticeskill",
+          "isHidden": false
+        },
+        "apprenticereviews": {
+          "entitySetName": "shaunar_apprenticereviews",
+          "logicalName": "shaunar_apprenticereview",
+          "isHidden": false
+        }
+      },
+      "environmentVariableName": ""
+    }
+  }
 }

@@ -9,7 +9,10 @@ import { Placeholder, ProgressMessage } from './pages/RouteMessages'
 import { demoProgressService } from './services/demoProgressService'
 import type { ProgressService } from './services/progressService'
 
-export default function App({ service = demoProgressService }: { service?: ProgressService }) {
+export default function App({ service = demoProgressService, dataSource = 'synthetic' }: {
+  service?: ProgressService
+  dataSource?: 'synthetic' | 'dataverse'
+}) {
   const { state, retry } = useProgress(service)
   const progress = state.kind === 'ready' ? state.progress : undefined
   const today = state.kind === 'ready' ? state.today : undefined
@@ -17,7 +20,7 @@ export default function App({ service = demoProgressService }: { service?: Progr
 
   return (
     <Routes>
-      <Route element={<AppLayout apprentice={progress?.apprentice} today={today} />}>
+      <Route element={<AppLayout apprentice={progress?.apprentice} today={today} dataSource={dataSource} />}>
         <Route index element={state.kind === 'ready' ? <Dashboard {...state} /> : states} />
         <Route path="academic" element={progress ? <AcademicProgress progress={progress} /> : states} />
         <Route path="deadlines" element={state.kind === 'ready' ? <Deadlines {...state} /> : states} />

@@ -7,10 +7,22 @@ import './styles.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('Application root is missing.')
 
+const source = import.meta.env.VITE_APSI_DATA_SOURCE ?? 'synthetic'
+if (source !== 'synthetic' && source !== 'dataverse') throw new Error('Invalid APSI data source configuration.')
+
+const service = source === 'dataverse'
+  ? {
+      async getCurrentProgress() {
+        const { dataverseProgressService } = await import('./services/dataverseProgressService')
+        return dataverseProgressService.getCurrentProgress()
+      },
+    }
+  : undefined
+
 createRoot(root).render(
   <StrictMode>
     <HashRouter>
-      <App />
+      <App service={service} dataSource={source} />
     </HashRouter>
   </StrictMode>,
 )

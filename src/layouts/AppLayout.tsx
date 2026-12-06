@@ -15,7 +15,7 @@ function readTheme() {
   }
 }
 
-export function AppLayout({ apprentice, today }: { apprentice?: Apprentice; today?: string }) {
+export function AppLayout({ apprentice, today, dataSource }: { apprentice?: Apprentice; today?: string; dataSource: 'synthetic' | 'dataverse' }) {
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
@@ -64,7 +64,7 @@ export function AppLayout({ apprentice, today }: { apprentice?: Apprentice; toda
             aria-pressed={dark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>
             {dark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
           </button>
-          <span className="demo-label"><span aria-hidden="true" />Demo data</span>
+          <span className="demo-label"><span aria-hidden="true" />{dataSource === 'synthetic' ? 'Demo data' : 'Dataverse'}</span>
           {apprentice && <div className="avatar" aria-label={apprentice.fullName} role="img" title={apprentice.fullName}>{initials}</div>}
         </div>
       </header>
