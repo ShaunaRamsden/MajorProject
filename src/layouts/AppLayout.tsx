@@ -15,7 +15,12 @@ function readTheme() {
   }
 }
 
-export function AppLayout({ apprentice, today, dataSource }: { apprentice?: Apprentice; today?: string; dataSource: 'synthetic' | 'dataverse' }) {
+export function AppLayout({ apprentice, today, dataSource, visibleNavigation }: {
+  apprentice?: Apprentice
+  today?: string
+  dataSource: 'synthetic' | 'dataverse'
+  visibleNavigation: readonly (typeof navigation)[number][]
+}) {
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
@@ -80,10 +85,11 @@ export function AppLayout({ apprentice, today, dataSource }: { apprentice?: Appr
           <div className="sidebar-label"><strong>APSI</strong><span>Apprenticeship workspace</span></div>
         </div>
         <nav aria-label="Main navigation">
-          {(['My progress', 'Workspace'] as const).map((group) => (
-            <div className="nav-group" key={group}>
+          {(['My progress', 'Workspace'] as const).map((group) => {
+            const links = visibleNavigation.filter((item) => item.group === group)
+            return links.length > 0 && <div className="nav-group" key={group}>
               <p className="nav-heading" aria-hidden="true">{group}</p>
-              {navigation.filter((item) => item.group === group).map(({ path, label, icon: Icon }) => (
+              {links.map(({ path, label, icon: Icon }) => (
                 <NavLink key={path} to={path} end aria-label={label} title={collapsed ? label : undefined}
                   onClick={() => {
                     if (open) {
@@ -95,7 +101,7 @@ export function AppLayout({ apprentice, today, dataSource }: { apprentice?: Appr
                 </NavLink>
               ))}
             </div>
-          ))}
+          })}
         </nav>
         <div className="sidebar-bottom">
           <button type="button" className="collapse-toggle" aria-controls="app-sidebar"

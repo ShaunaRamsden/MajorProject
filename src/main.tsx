@@ -18,11 +18,19 @@ const service = source === 'dataverse'
       },
     }
   : undefined
+const workspaceService = source === 'dataverse'
+  ? {
+      async getWorkspace() {
+        const { dataverseWorkspaceService } = await import('./services/dataverseWorkspaceService')
+        return dataverseWorkspaceService.getWorkspace()
+      },
+    }
+  : undefined
 
 createRoot(root).render(
   <StrictMode>
     <HashRouter>
-      <App service={service} dataSource={source} />
+      <App service={service} dataSource={source} workspaceService={workspaceService} />
     </HashRouter>
   </StrictMode>,
 )

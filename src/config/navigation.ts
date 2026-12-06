@@ -1,6 +1,6 @@
 import {
   Award, CalendarDays, ChartNoAxesCombined, ClipboardList, GraduationCap, LayoutDashboard,
-  ListChecks, Settings, Users,
+  ListChecks, Settings, Shield, Users,
 } from 'lucide-react'
 
 export const navigation = [
@@ -13,4 +13,5 @@ export const navigation = [
   { path: '/manager', title: 'Manager Dashboard', label: 'Manager dashboard', icon: Users, group: 'Workspace' },
   { path: '/analytics', title: 'Analytics and Reporting', label: 'Analytics & reporting', icon: ChartNoAxesCombined, group: 'Workspace' },
   { path: '/settings', title: 'Settings', label: 'Settings', icon: Settings, group: 'Workspace' },
+  { path: '/admin', title: 'APSI administration', label: 'APSI administration', icon: Shield, group: 'Workspace' },
 ] as const

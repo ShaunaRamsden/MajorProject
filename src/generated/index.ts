@@ -5,6 +5,7 @@
 
 // Models
 export * as CommonModels from './models/CommonModels';
+export * as RetrieveUserPrivilegesModel from './models/RetrieveUserPrivilegesModel';
 export * as Shaunar_academicassessmentrecordsModel from './models/Shaunar_academicassessmentrecordsModel';
 export * as Shaunar_apprenticemilestonesModel from './models/Shaunar_apprenticemilestonesModel';
 export * as Shaunar_apprenticereviewsModel from './models/Shaunar_apprenticereviewsModel';
@@ -14,6 +15,7 @@ export * as Shaunar_certificationrecordsModel from './models/Shaunar_certificati
 export * as Shaunar_skillsModel from './models/Shaunar_skillsModel';
 
 // Services
+export * from './services/RetrieveUserPrivilegesService';
 export * from './services/Shaunar_academicassessmentrecordsService';
 export * from './services/Shaunar_apprenticemilestonesService';
 export * from './services/Shaunar_apprenticereviewsService';

@@ -5,6 +5,32 @@
  */
 
 export const dataSourcesInfo = {
+  "retrieveuserprivileges": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Dataverse",
+    "apis": {
+      "RetrieveUserPrivileges": {
+        "path": "/api/data/v9.2/systemusers({id})/Microsoft.Dynamics.CRM.RetrieveUserPrivileges",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "guid"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
   "shaunar_academicassessmentrecords": {
     "tableId": "",
     "version": "",

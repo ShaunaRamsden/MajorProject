@@ -98,3 +98,40 @@ describe('data states', () => {
     expect(getCurrentProgress).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('Dataverse workspace navigation', () => {
+  const noApprentice: ProgressService = { async getCurrentProgress() { return { kind: 'empty' } } }
+  const sharedProfile = { id: 'fictional', name: 'Example Apprentice', programme: 'Software Engineering' }
+
+  it('opens the manager workspace for a caller with a shared profile and no own profile', async () => {
+    render(<MemoryRouter><App service={noApprentice} dataSource="dataverse" workspaceService={{
+      async getWorkspace() {
+        return { kind: 'ready', apprentices: [sharedProfile], canAdminister: false, adminCheckFailed: false }
+      },
+    }} /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'Manager dashboard', level: 1 })).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: sharedProfile.name })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'APSI administration' })).toBeNull()
+  })
+
+  it('opens administration independently of an apprentice profile or shared records', async () => {
+    render(<MemoryRouter><App service={noApprentice} dataSource="dataverse" workspaceService={{
+      async getWorkspace() {
+        return { kind: 'ready', apprentices: [], canAdminister: true, adminCheckFailed: false }
+      },
+    }} /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'APSI administration', level: 1 })).toBeTruthy()
+    expect(screen.getByText('No apprentice profiles are available.')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Manager dashboard' })).toBeNull()
+  })
+
+  it('rejects a direct workspace route without evidence of access', async () => {
+    render(<MemoryRouter initialEntries={['/admin']}><App service={demo} dataSource="dataverse" workspaceService={{
+      async getWorkspace() {
+        return { kind: 'ready', apprentices: [], canAdminister: false, adminCheckFailed: false }
+      },
+    }} /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'Access unavailable' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'APSI administration' })).toBeNull()
+  })
+})

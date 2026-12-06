@@ -48,6 +48,16 @@
           "entitySetName": "shaunar_apprenticereviews",
           "logicalName": "shaunar_apprenticereview",
           "isHidden": false
+        },
+        "environment_39a902ba": {
+          "entitySetName": "Environment",
+          "logicalName": "environment_39a902ba",
+          "isHidden": false
+        },
+        "user": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""
