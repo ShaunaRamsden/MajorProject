@@ -5,6 +5,7 @@
 
 // Models
 export * as CommonModels from './models/CommonModels';
+export * as RetrieveSharedPrincipalsAndAccessModel from './models/RetrieveSharedPrincipalsAndAccessModel';
 export * as RetrieveUserPrivilegesModel from './models/RetrieveUserPrivilegesModel';
 export * as Shaunar_academicassessmentrecordsModel from './models/Shaunar_academicassessmentrecordsModel';
 export * as Shaunar_apprenticemilestonesModel from './models/Shaunar_apprenticemilestonesModel';
@@ -13,8 +14,11 @@ export * as Shaunar_apprenticesModel from './models/Shaunar_apprenticesModel';
 export * as Shaunar_apprenticeskillsModel from './models/Shaunar_apprenticeskillsModel';
 export * as Shaunar_certificationrecordsModel from './models/Shaunar_certificationrecordsModel';
 export * as Shaunar_skillsModel from './models/Shaunar_skillsModel';
+export * as SystemusersModel from './models/SystemusersModel';
+export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
+export * from './services/RetrieveSharedPrincipalsAndAccessService';
 export * from './services/RetrieveUserPrivilegesService';
 export * from './services/Shaunar_academicassessmentrecordsService';
 export * from './services/Shaunar_apprenticemilestonesService';
@@ -23,3 +27,5 @@ export * from './services/Shaunar_apprenticesService';
 export * from './services/Shaunar_apprenticeskillsService';
 export * from './services/Shaunar_certificationrecordsService';
 export * from './services/Shaunar_skillsService';
+export * from './services/SystemusersService';
+export * from './services/WhoAmIService';

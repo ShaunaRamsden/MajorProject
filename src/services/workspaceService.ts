@@ -1,11 +1,41 @@
-export interface WorkspaceApprentice {
+import type { ProgressService } from './progressService'
+
+export interface SignedInProfile {
+  fullName: string
+  firstName: string
+}
+
+export interface CohortApprentice {
   id: string
   name: string
   programme: string
+  average: number | null
+  upcoming: number
+  overdue: number
+  achieved: number
+  certifications: number
+  evidenced: number
+  skills: number
+  managers?: string[]
 }
 
+export interface CohortOverview {
+  apprentices: CohortApprentice[]
+  assessments: number
+  average: number | null
+  assignmentsUnavailable: boolean
+}
+
+export type OverviewLoader = () => Promise<CohortOverview>
+
 export type WorkspaceResult =
-  | { kind: 'ready'; apprentices: WorkspaceApprentice[]; canAdminister: boolean; adminCheckFailed: boolean }
+  | {
+      kind: 'ready'
+      identity: SignedInProfile
+      personal?: ProgressService
+      manager?: OverviewLoader
+      administrator?: OverviewLoader
+    }
   | { kind: 'denied' }
 
 export interface WorkspaceService {

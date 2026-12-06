@@ -3,16 +3,18 @@ import type { ProgressResult, ProgressService } from '../services/progressServic
 
 type ProgressState = ProgressResult | { kind: 'loading' } | { kind: 'error' }
 
-export function useProgress(service: ProgressService) {
+export function useProgress(service?: ProgressService) {
   const [state, setState] = useState<ProgressState>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (!service) return
+    const progressService = service
     let current = true
 
     async function load() {
       try {
-        const result = await service.getCurrentProgress()
+        const result = await progressService.getCurrentProgress()
         if (current) setState(result)
       } catch {
         if (current) setState({ kind: 'error' })

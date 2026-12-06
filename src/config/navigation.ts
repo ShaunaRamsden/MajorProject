@@ -5,6 +5,7 @@ import {
 
 export const navigation = [
   { path: '/', title: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'My progress' },
+  { path: '/dashboard', title: 'Personal Dashboard', label: 'My dashboard', icon: LayoutDashboard, group: 'My progress' },
   { path: '/academic', title: 'Academic Progress', label: 'Academic progress', icon: GraduationCap, group: 'My progress' },
   { path: '/deadlines', title: 'Deadlines and Milestones', label: 'Deadlines & milestones', icon: CalendarDays, group: 'My progress' },
   { path: '/certifications', title: 'Certifications', label: 'Certifications', icon: Award, group: 'My progress' },

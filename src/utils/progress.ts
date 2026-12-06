@@ -1,12 +1,12 @@
 import type { AcademicRecord, ApprenticeProgress, Milestone, MilestoneState } from '../models/progress'
 import { shiftDays } from './dates'
 
-export function averageMark(records: readonly AcademicRecord[]) {
+export function averageMark(records: readonly Pick<AcademicRecord, 'mark'>[]) {
   if (!records.length) return null
   return Math.round(records.reduce((total, record) => total + record.mark, 0) / records.length)
 }
 
-export function milestoneStatus(milestone: Milestone, today: string): MilestoneState {
+export function milestoneStatus(milestone: Pick<Milestone, 'dueOn' | 'completedOn'>, today: string): MilestoneState {
   if (milestone.completedOn) return 'Complete'
   if (milestone.dueOn < today) return 'Overdue'
   return 'Upcoming'

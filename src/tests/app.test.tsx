@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { makeDemoProgress } from '../mock/progress'
 import type { ProgressResult, ProgressService } from '../services/progressService'
+import type { CohortOverview, WorkspaceService } from "../services/workspaceService"
 
 const today = '2026-12-05'
 const ready: ProgressResult = { kind: 'ready', progress: makeDemoProgress(today), today }
@@ -12,7 +13,7 @@ const demo: ProgressService = { async getCurrentProgress() { return ready } }
 
 function open(path = '/', service = demo) {
   const user = userEvent.setup()
-  render(<MemoryRouter initialEntries={[path]}><App service={service} /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={[path]}><App source={{ kind: "synthetic", progress: service }} /></MemoryRouter>)
   return user
 }
 
@@ -100,38 +101,87 @@ describe('data states', () => {
 })
 
 describe('Dataverse workspace navigation', () => {
-  const noApprentice: ProgressService = { async getCurrentProgress() { return { kind: 'empty' } } }
-  const sharedProfile = { id: 'fictional', name: 'Example Apprentice', programme: 'Software Engineering' }
+  const identity = { fullName: 'Test Administrator', firstName: 'Test' }
+  const overview: CohortOverview = {
+    assessments: 2, average: 58, assignmentsUnavailable: false,
+    apprentices: [{
+      id: 'fixture', name: 'Example Apprentice', programme: 'Software Engineering',
+      average: 58, upcoming: 2, overdue: 1, achieved: 1, certifications: 3,
+      evidenced: 1, skills: 2, managers: ['Test Manager'],
+    }],
+  }
 
-  it('opens the manager workspace for a caller with a shared profile and no own profile', async () => {
-    render(<MemoryRouter><App service={noApprentice} dataSource="dataverse" workspaceService={{
-      async getWorkspace() {
-        return { kind: 'ready', apprentices: [sharedProfile], canAdminister: false, adminCheckFailed: false }
-      },
-    }} /></MemoryRouter>)
-    expect(await screen.findByRole('heading', { name: 'Manager dashboard', level: 1 })).toBeTruthy()
-    expect(screen.getByRole('rowheader', { name: sharedProfile.name })).toBeTruthy()
+  function openDataverse(getWorkspace: WorkspaceService['getWorkspace'], path = '/') {
+    render(<MemoryRouter initialEntries={[path]}><App source={{ kind: 'dataverse', workspace: { getWorkspace } }} /></MemoryRouter>)
+  }
+
+  it('opens the manager workspace without an apprentice profile', async () => {
+    openDataverse(async () => ({ kind: 'ready', identity, manager: async () => overview }))
+    expect(await screen.findByText('Manager dashboard', { selector: '.welcome p' })).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: 'Example Apprentice' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'APSI administration' })).toBeNull()
   })
 
-  it('opens administration independently of an apprentice profile or shared records', async () => {
-    render(<MemoryRouter><App service={noApprentice} dataSource="dataverse" workspaceService={{
-      async getWorkspace() {
-        return { kind: 'ready', apprentices: [], canAdminister: true, adminCheckFailed: false }
-      },
-    }} /></MemoryRouter>)
-    expect(await screen.findByRole('heading', { name: 'APSI administration', level: 1 })).toBeTruthy()
-    expect(screen.getByText('No apprentice profiles are available.')).toBeTruthy()
+  it('prioritises administration and offers navigation to other authorised workspaces', async () => {
+    const user = userEvent.setup()
+    openDataverse(async () => ({
+      kind: 'ready', identity, administrator: async () => overview, manager: async () => overview, personal: demo,
+    }))
+    expect(await screen.findByText('Administrator dashboard', { selector: '.welcome p' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Welcome back, Test' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Test Administrator' }).textContent).toBe('TA')
+    expect(screen.getByText('Dataverse', { selector: '.demo-label' })).toBeTruthy()
+    expect(screen.queryByText('Demo data')).toBeNull()
+    expect(screen.getByText('Test Manager')).toBeTruthy()
+    const cohort = screen.getByRole('region', { name: 'Apprentice cohort at a glance' })
+    expect(within(cohort).getByText('58%')).toBeTruthy()
+    expect(within(cohort).getByText('Across 2 marked assessments')).toBeTruthy()
+    await user.click(screen.getByRole('link', { name: 'My dashboard' }))
+    expect(await screen.findByRole('heading', { name: 'Welcome back, Test' })).toBeTruthy()
+    expect(screen.queryByText('Welcome back, Alex')).toBeNull()
+    expect(await screen.findByRole('region', { name: 'Apprenticeship at a glance' })).toBeTruthy()
+  })
+
+  it('routes an individual apprentice to their own workspace', async () => {
+    openDataverse(async () => ({ kind: 'ready', identity, personal: demo }))
+    expect(await screen.findByRole('region', { name: 'Apprenticeship at a glance' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'My dashboard', current: 'page' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Manager dashboard' })).toBeNull()
   })
 
-  it('rejects a direct workspace route without evidence of access', async () => {
-    render(<MemoryRouter initialEntries={['/admin']}><App service={demo} dataSource="dataverse" workspaceService={{
-      async getWorkspace() {
-        return { kind: 'ready', apprentices: [], canAdminister: false, adminCheckFailed: false }
-      },
-    }} /></MemoryRouter>)
-    expect(await screen.findByRole('heading', { name: 'Access unavailable' })).toBeTruthy()
+  it('shows no live indicator before a Dataverse connection and denies unauthorised callers', async () => {
+    openDataverse(async () => ({ kind: 'denied' }))
+    expect(screen.queryByText('Dataverse', { selector: '.demo-label' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeTruthy()
+    expect(screen.queryByText('Dataverse', { selector: '.demo-label' })).toBeNull()
+    expect(screen.queryByText('Demo data')).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('rejects a direct administrator route without the required capability', async () => {
+    openDataverse(async () => ({ kind: 'ready', identity, personal: demo }), '/admin')
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'APSI administration' })).toBeNull()
+  })
+
+  it('shows an empty administrator cohort without requiring an apprentice profile', async () => {
+    openDataverse(async () => ({
+      kind: 'ready', identity, administrator: async () => ({ ...overview, apprentices: [], average: null, assessments: 0 }),
+    }))
+    expect(await screen.findByText('No apprentice profiles are available.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Welcome back, Test' })).toBeTruthy()
+  })
+
+  it('retries a failed live workspace read without falling back to the demo', async () => {
+    const getWorkspace = vi.fn<WorkspaceService['getWorkspace']>()
+      .mockRejectedValueOnce(new Error('Unreachable'))
+      .mockResolvedValueOnce({ kind: 'ready', identity, administrator: async () => overview })
+    const user = userEvent.setup()
+    openDataverse(getWorkspace)
+    expect(await screen.findByRole('heading', { name: 'Workspace unavailable' })).toBeTruthy()
+    expect(screen.queryByText('Dataverse', { selector: '.demo-label' })).toBeNull()
+    expect(screen.queryByText('Demo data')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Welcome back, Test' })).toBeTruthy()
   })
 })

@@ -1,4 +1,4 @@
-import { denied, getDataverseUserId, guid, listDataverseRows, text } from './dataverseReads'
+import { choice, dateOnly, denied, guid, listDataverseRows, number, text } from './dataverseReads'
 import { Shaunar_apprenticemilestonesshaunar_category as categories } from '../generated/models/Shaunar_apprenticemilestonesModel'
 import { Shaunar_skillsshaunar_skillkind as kinds } from '../generated/models/Shaunar_skillsModel'
 import { Shaunar_apprenticeskillsshaunar_evidencestage as stages } from '../generated/models/Shaunar_apprenticeskillsModel'
@@ -13,32 +13,7 @@ import { Shaunar_certificationrecordsService as Certifications } from '../genera
 import { Shaunar_skillsService as Skills } from '../generated/services/Shaunar_skillsService'
 import type { ApprenticeProgress, Skill } from '../models/progress'
 import { ukToday } from '../utils/dates'
-import type { ProgressService } from './progressService'
-
-function number(value: unknown, minimum: number, maximum: number) {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) {
-    throw new Error('Invalid Dataverse number.')
-  }
-  return value
-}
-
-function dateOnly(value: unknown) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.0+)?Z)?$/.test(value)) {
-    throw new Error('Invalid Dataverse calendar date.')
-  }
-  const day = value.slice(0, 10)
-  const parsed = new Date(day)
-  if (!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== day) {
-    throw new Error('Invalid Dataverse calendar date.')
-  }
-  return day
-}
-
-function choice<T extends string>(values: Readonly<Record<number, T>>, value: number): T {
-  const label = values[value]
-  if (typeof value !== 'number' || label === undefined) throw new Error('Unknown Dataverse Choice value.')
-  return label
-}
+import type { ProgressResult } from './progressService'
 
 const certificationStatus = { Planned: 'planned', 'In progress': 'in-progress', Achieved: 'achieved' } as const
 const evidenceStage = { Planned: 'planned', Developing: 'developing', Evidenced: 'evidenced' } as const
@@ -111,29 +86,27 @@ async function readProgress(apprentice: ApprenticeProgress['apprentice']): Promi
   }
 }
 
-export const dataverseProgressService: ProgressService = {
-  async getCurrentProgress() {
-    try {
-      const userId = await getDataverseUserId()
-      if (!userId) return { kind: 'denied' }
-      const profiles = await listDataverseRows(Apprentices.getAll, [
-        'shaunar_apprenticeid', '_shaunar_dataverseuser_value', 'shaunar_fullname', 'shaunar_preferredname',
-        'shaunar_programme', 'shaunar_level',
-      ], `_shaunar_dataverseuser_value eq ${userId}`)
-      if (!profiles.length) return { kind: 'empty' }
-      const [profile] = profiles
-      if (profiles.length !== 1 || !profile || guid(profile._shaunar_dataverseuser_value) !== userId) {
-        throw new Error('Dataverse profile resolution is inconsistent.')
-      }
-      const progress = await readProgress({
-        id: guid(profile.shaunar_apprenticeid), fullName: text(profile.shaunar_fullname),
-        preferredName: text(profile.shaunar_preferredname), programme: text(profile.shaunar_programme),
-        level: number(profile.shaunar_level, 1, 2147483647),
-      })
-      return { kind: 'ready', progress, today: ukToday() }
-    } catch (error) {
-      if (denied(error)) return { kind: 'denied' }
-      throw error
+export async function readPersonalProgress(verifiedUserId?: string): Promise<ProgressResult> {
+  try {
+    if (!verifiedUserId) return { kind: 'denied' }
+    const userId = guid(verifiedUserId)
+    const profiles = await listDataverseRows(Apprentices.getAll, [
+      'shaunar_apprenticeid', '_shaunar_dataverseuser_value', 'shaunar_fullname', 'shaunar_preferredname',
+      'shaunar_programme', 'shaunar_level',
+    ], `_shaunar_dataverseuser_value eq ${userId}`)
+    if (!profiles.length) return { kind: 'empty' }
+    const [profile] = profiles
+    if (profiles.length !== 1 || !profile || guid(profile._shaunar_dataverseuser_value) !== userId) {
+      throw new Error('Dataverse profile resolution is inconsistent.')
     }
-  },
+    const progress = await readProgress({
+      id: guid(profile.shaunar_apprenticeid), fullName: text(profile.shaunar_fullname),
+      preferredName: text(profile.shaunar_preferredname), programme: text(profile.shaunar_programme),
+      level: number(profile.shaunar_level, 1, 2147483647),
+    })
+    return { kind: 'ready', progress, today: ukToday() }
+  } catch (error) {
+    if (denied(error)) return { kind: 'denied' }
+    throw error
+  }
 }

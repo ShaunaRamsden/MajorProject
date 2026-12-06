@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { navigation } from '../config/navigation'
 import { formatDate } from '../utils/dates'
-import type { Apprentice } from '../models/progress'
 
 const themeKey = 'apsi-theme'
 
@@ -15,10 +14,11 @@ function readTheme() {
   }
 }
 
-export function AppLayout({ apprentice, today, dataSource, visibleNavigation }: {
-  apprentice?: Apprentice
+export function AppLayout({ displayName, today, dataSource, connected, visibleNavigation }: {
+  displayName?: string
   today?: string
   dataSource: 'synthetic' | 'dataverse'
+  connected: boolean
   visibleNavigation: readonly (typeof navigation)[number][]
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -40,7 +40,7 @@ export function AppLayout({ apprentice, today, dataSource, visibleNavigation }: 
   const main = useRef<HTMLElement>(null)
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const previousPath = useRef(pathname)
-  const initials = apprentice?.fullName.split(' ').map((word) => word[0]).slice(0, 2).join('')
+  const initials = displayName?.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]?.toLocaleUpperCase('en-GB')).join('')
 
   useEffect(() => {
     document.title = `${activeRoute?.title ?? 'Page not found'} | APSI`
@@ -69,8 +69,9 @@ export function AppLayout({ apprentice, today, dataSource, visibleNavigation }: 
             aria-pressed={dark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>
             {dark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
           </button>
-          <span className="demo-label"><span aria-hidden="true" />{dataSource === 'synthetic' ? 'Demo data' : 'Dataverse'}</span>
-          {apprentice && <div className="avatar" aria-label={apprentice.fullName} role="img" title={apprentice.fullName}>{initials}</div>}
+          {(dataSource === 'synthetic' || connected) &&
+            <span className="demo-label" role={connected ? 'status' : undefined}><span aria-hidden="true" />{dataSource === 'synthetic' ? 'Demo data' : 'Dataverse'}</span>}
+          {initials && <div className="avatar" aria-label={displayName} role="img" title={displayName}>{initials}</div>}
         </div>
       </header>
       <aside id="app-sidebar" className={`sidebar${open ? ' sidebar-open' : ''}`}

@@ -7,30 +7,31 @@ import './styles.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('Application root is missing.')
 
-const source = import.meta.env.VITE_APSI_DATA_SOURCE ?? 'synthetic'
-if (source !== 'synthetic' && source !== 'dataverse') throw new Error('Invalid APSI data source configuration.')
-
-const service = source === 'dataverse'
+const synthetic = import.meta.env.DEV && import.meta.env.MODE === 'synthetic'
+const source = synthetic
   ? {
-      async getCurrentProgress() {
-        const { dataverseProgressService } = await import('./services/dataverseProgressService')
-        return dataverseProgressService.getCurrentProgress()
+      kind: 'synthetic' as const,
+      progress: {
+        async getCurrentProgress() {
+          const { demoProgressService } = await import('./services/demoProgressService')
+          return demoProgressService.getCurrentProgress()
+        },
       },
     }
-  : undefined
-const workspaceService = source === 'dataverse'
-  ? {
-      async getWorkspace() {
-        const { dataverseWorkspaceService } = await import('./services/dataverseWorkspaceService')
-        return dataverseWorkspaceService.getWorkspace()
+  : {
+      kind: 'dataverse' as const,
+      workspace: {
+        async getWorkspace() {
+          const { dataverseWorkspaceService } = await import('./services/dataverseWorkspaceService')
+          return dataverseWorkspaceService.getWorkspace()
+        },
       },
     }
-  : undefined
 
 createRoot(root).render(
   <StrictMode>
     <HashRouter>
-      <App service={service} dataSource={source} workspaceService={workspaceService} />
+      <App source={source} />
     </HashRouter>
   </StrictMode>,
 )

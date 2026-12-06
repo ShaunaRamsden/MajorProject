@@ -8,65 +8,62 @@ import { Dashboard } from './pages/Dashboard'
 import { Deadlines } from './pages/Deadlines'
 import { Certifications, Reviews, Skills } from './pages/ProgressRecords'
 import { Placeholder, ProgressMessage } from './pages/RouteMessages'
-import { Workspace } from './pages/Workspace'
-import { demoProgressService } from './services/demoProgressService'
+import { Workspace, WorkspaceMessage } from './pages/Workspace'
 import type { ProgressService } from './services/progressService'
 import type { WorkspaceService } from './services/workspaceService'
+import { ukToday } from './utils/dates'
 
-const unavailableProgressService: ProgressService = {
-  async getCurrentProgress() { return { kind: 'denied' } },
-}
+type AppSource =
+  | { kind: 'synthetic'; progress: ProgressService }
+  | { kind: 'dataverse'; workspace: WorkspaceService }
 
-export default function App({ service, dataSource = 'synthetic', workspaceService }: {
-  service?: ProgressService
-  dataSource?: 'synthetic' | 'dataverse'
-  workspaceService?: WorkspaceService
-}) {
-  const synthetic = dataSource === 'synthetic'
-  const { state, retry } = useProgress(service ?? (synthetic ? demoProgressService : unavailableProgressService))
-  const workspace = useWorkspace(synthetic ? undefined : workspaceService)
-  const canManage = workspace.state.kind === 'ready' && workspace.state.apprentices.length > 0
-  const canAdminister = workspace.state.kind === 'ready' && workspace.state.canAdminister
+export default function App({ source }: { source: AppSource }) {
+  const synthetic = source.kind === 'synthetic'
+  const workspace = useWorkspace(synthetic ? undefined : source.workspace)
+  const access = workspace.state.kind === 'ready' ? workspace.state : undefined
+  const personalService = synthetic ? source.progress : access?.personal
+  const { state, retry } = useProgress(personalService)
   const progress = state.kind === 'ready' ? state.progress : undefined
-  const today = state.kind === 'ready' ? state.today : undefined
-  const states = state.kind === 'ready' ? undefined : <ProgressMessage kind={state.kind} retry={retry} />
+  const today = state.kind === 'ready' ? state.today : access && ukToday()
+  const displayName = synthetic ? progress?.apprentice.fullName : access?.identity.fullName
+  const locked = <WorkspaceMessage kind={workspace.state.kind === 'ready' ? 'denied' : workspace.state.kind} retry={workspace.retry} />
+  const progressMessage = personalService && state.kind !== 'ready'
+    ? <ProgressMessage kind={state.kind} retry={retry} /> : locked
+  const dashboard = state.kind === 'ready' && personalService
+    ? <Dashboard {...state} firstName={access?.identity.firstName} /> : progressMessage
   const visibleNavigation = navigation.filter(({ path, group }) => {
-    if (path === '/admin') return !synthetic && canAdminister
-    if (path === '/manager') return synthetic || canManage
-    if (group === 'My progress') return synthetic || Boolean(progress)
-    return true
+    if (path === '/') return synthetic
+    if (path === '/admin') return Boolean(access?.administrator)
+    if (path === '/manager') return synthetic || Boolean(access?.manager)
+    if (group === 'My progress') return Boolean(personalService) && (path !== '/dashboard' || !synthetic)
+    return synthetic || Boolean(access)
   })
-  let home = state.kind === 'ready' ? <Dashboard {...state} /> : states
-  if (!synthetic && (state.kind === 'empty' || state.kind === 'denied')) {
-    if (canAdminister || canManage) home = <Navigate replace to={canAdminister ? '/admin' : '/manager'} />
-    else if (state.kind === 'empty' && workspaceService &&
-      (workspace.state.kind === 'loading' || workspace.state.kind === 'error' ||
-        (workspace.state.kind === 'ready' && workspace.state.adminCheckFailed))) {
-      home = <Workspace state={workspace.state} retry={workspace.retry} administration />
-    }
-  }
+
+  const landing = access?.administrator ? '/admin' : access?.manager ? '/manager' : access?.personal ? '/dashboard' : undefined
+  const home = synthetic ? dashboard : landing ? <Navigate replace to={landing} />
+    : workspace.state.kind === 'denied' ? <Navigate replace to="/access-denied" /> : locked
 
   return (
     <Routes>
-      <Route element={<AppLayout apprentice={progress?.apprentice} today={today} dataSource={dataSource}
-        visibleNavigation={visibleNavigation} />}>
+      <Route element={<AppLayout displayName={displayName} today={today} dataSource={source.kind}
+        connected={Boolean(access)} visibleNavigation={visibleNavigation} />}>
         <Route index element={home} />
-        <Route path="academic" element={progress ? <AcademicProgress progress={progress} /> : states} />
-        <Route path="deadlines" element={state.kind === 'ready' ? <Deadlines {...state} /> : states} />
-        <Route path="certifications" element={progress ? <Certifications progress={progress} /> : states} />
-        <Route path="skills" element={progress ? <Skills progress={progress} /> : states} />
-        <Route path="reviews" element={progress ? <Reviews progress={progress} /> : states} />
+        {!synthetic && <Route path="dashboard" element={dashboard} />}
+        {!synthetic && <Route path="access-denied" element={<WorkspaceMessage kind="denied" retry={workspace.retry} />} />}
+        <Route path="academic" element={progress && personalService ? <AcademicProgress progress={progress} /> : progressMessage} />
+        <Route path="deadlines" element={state.kind === 'ready' && personalService ? <Deadlines {...state} /> : progressMessage} />
+        <Route path="certifications" element={progress && personalService ? <Certifications progress={progress} /> : progressMessage} />
+        <Route path="skills" element={progress && personalService ? <Skills progress={progress} /> : progressMessage} />
+        <Route path="reviews" element={progress && personalService ? <Reviews progress={progress} /> : progressMessage} />
         <Route path="manager" element={synthetic ? <Placeholder title="Manager dashboard"
-          description="Manager profiles are available in Dataverse mode." /> : workspaceService
-          ? <Workspace state={workspace.state} retry={workspace.retry} />
-          : <ProgressMessage kind="denied" retry={retry} />} />
-        {!synthetic && <Route path="admin" element={workspaceService
-          ? <Workspace state={workspace.state} retry={workspace.retry} administration />
-          : <ProgressMessage kind="denied" retry={retry} />} />}
-        <Route path="analytics" element={<Placeholder title="Analytics & reporting"
-          description="Reporting is planned for a later phase." />} />
-        <Route path="settings" element={<Placeholder title="Settings"
-          description="The local apprentice demo has no configurable settings." />} />
+          description="Manager profiles are available in Dataverse mode." /> : access?.manager
+          ? <Workspace key="manager" identity={access.identity} load={access.manager} /> : locked} />
+        {!synthetic && <Route path="admin" element={access?.administrator
+          ? <Workspace key="administrator" identity={access.identity} load={access.administrator} administration /> : locked} />}
+        <Route path="analytics" element={synthetic || access ? <Placeholder title="Analytics & reporting"
+          description="Reporting is planned for a later phase." /> : locked} />
+        <Route path="settings" element={synthetic || access ? <Placeholder title="Settings"
+          description="No APSI settings are currently available." /> : locked} />
         <Route path="*" element={<Placeholder title="Page not found" description="Check the address or return to the dashboard." />} />
       </Route>
     </Routes>

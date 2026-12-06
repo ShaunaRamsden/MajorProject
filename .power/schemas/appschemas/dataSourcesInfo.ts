@@ -5,6 +5,31 @@
  */
 
 export const dataSourcesInfo = {
+  "retrievesharedprincipalsandaccess": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Dataverse",
+    "apis": {
+      "RetrieveSharedPrincipalsAndAccess": {
+        "path": "/api/data/v9.2/RetrieveSharedPrincipalsAndAccess",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "Target",
+            "in": "query",
+            "required": true,
+            "type": "object"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
   "retrieveuserprivileges": {
     "tableId": "",
     "version": "",
@@ -79,5 +104,30 @@ export const dataSourcesInfo = {
     "primaryKey": "shaunar_skillid",
     "dataSourceType": "Dataverse",
     "apis": {}
+  },
+  "systemusers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "systemuserid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "whoami": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Dataverse",
+    "apis": {
+      "WhoAmI": {
+        "path": "/api/data/v9.2/WhoAmI",
+        "method": "GET",
+        "parameters": [],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      }
+    }
   }
 };

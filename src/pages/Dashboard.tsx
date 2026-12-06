@@ -7,7 +7,7 @@ import type { ApprenticeProgress } from '../models/progress'
 import { formatDate } from '../utils/dates'
 import { milestoneStatus, recentActivity, summariseProgress } from '../utils/progress'
 
-export function Dashboard({ progress, today }: { progress: ApprenticeProgress; today: string }) {
+export function Dashboard({ progress, today, firstName }: { progress: ApprenticeProgress; today: string; firstName?: string }) {
   const { apprentice, academicRecords, certifications, apprenticeSkills } = progress
   const summary = summariseProgress(progress, today)
   const activity = recentActivity(progress)
@@ -35,7 +35,7 @@ export function Dashboard({ progress, today }: { progress: ApprenticeProgress; t
       <section className="welcome" aria-labelledby="welcome-title">
         <div className="welcome-copy">
           <p>Level {apprentice.level} · {apprentice.programme}</p>
-          <h1 id="welcome-title">Welcome back, {apprentice.preferredName}</h1>
+          <h1 id="welcome-title">Welcome back, {firstName ?? apprentice.preferredName}</h1>
           <p>See how you’re progressing and what’s coming up next.</p>
         </div>
         <div className="welcome-art" aria-hidden="true"><span /><span /><span /><span /></div>

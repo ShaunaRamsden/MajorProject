@@ -1,4 +1,3 @@
-import { getContext } from '@microsoft/power-apps/app'
 import type { IOperationResult } from '@microsoft/power-apps/data'
 import type { IGetAllOptions } from '../generated/models/CommonModels'
 
@@ -14,6 +13,31 @@ export function text(value: unknown) {
   return value
 }
 
+export function number(value: unknown, minimum: number, maximum: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) {
+    throw new Error('Invalid Dataverse number.')
+  }
+  return value
+}
+
+export function dateOnly(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.0+)?Z)?$/.test(value)) {
+    throw new Error('Invalid Dataverse calendar date.')
+  }
+  const day = value.slice(0, 10)
+  const parsed = new Date(day)
+  if (!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== day) {
+    throw new Error('Invalid Dataverse calendar date.')
+  }
+  return day
+}
+
+export function choice<T extends string>(values: Readonly<Record<number, T>>, value: number): T {
+  const label = values[value]
+  if (typeof value !== 'number' || label === undefined) throw new Error('Unknown Dataverse Choice value.')
+  return label
+}
+
 export function denied(error: unknown) {
   return typeof error === 'object' && error !== null && 'status' in error &&
     (error.status === 401 || error.status === 403)
@@ -22,14 +46,15 @@ export function denied(error: unknown) {
 export async function listDataverseRows<T>(
   read: (options: IGetAllOptions) => Promise<IOperationResult<T[]>>,
   select: string[],
-  filter: string,
+  filter?: string,
+  expand?: string[],
 ) {
   const rows: T[] = []
   const seen = new Set<string>()
   let skipToken: string | undefined
 
   do {
-    const page = await read({ select, filter, skipToken, maxPageSize: 100 })
+    const page = await read({ select, filter, expand, skipToken, maxPageSize: 100 })
     if (!page.success) throw page.error ?? new Error('Dataverse query failed.')
     if (!Array.isArray(page.data)) throw new Error('Invalid Dataverse page.')
     rows.push(...page.data)
@@ -43,9 +68,4 @@ export async function listDataverseRows<T>(
   } while (skipToken)
 
   return rows
-}
-
-export async function getDataverseUserId() {
-  const { user } = await getContext()
-  return user?.systemUserId && guidPattern.test(user.systemUserId) ? guid(user.systemUserId) : undefined
 }

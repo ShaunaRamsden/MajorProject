@@ -7,12 +7,14 @@
     "node": "^22.13.0 || >=24.0.0"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode power-apps",
     "dev:power-apps": "vite --mode power-apps",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run build:power-apps",
     "lint": "eslint .",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:synthetic": "vite --mode synthetic",
+    "build:power-apps": "tsc --noEmit && vite build --mode power-apps"
   },
   "dependencies": {
     "@microsoft/power-apps": "1.6.0",

@@ -1,0 +1,75 @@
+import { Shaunar_apprenticeskillsshaunar_evidencestage as evidenceStages } from '../generated/models/Shaunar_apprenticeskillsModel'
+import { Shaunar_certificationrecordsshaunar_certificationstatus as certificationStatuses } from '../generated/models/Shaunar_certificationrecordsModel'
+import { Shaunar_academicassessmentrecordsService as Academic } from '../generated/services/Shaunar_academicassessmentrecordsService'
+import { Shaunar_apprenticemilestonesService as Milestones } from '../generated/services/Shaunar_apprenticemilestonesService'
+import { Shaunar_apprenticeskillsService as Skills } from '../generated/services/Shaunar_apprenticeskillsService'
+import { Shaunar_certificationrecordsService as Certifications } from '../generated/services/Shaunar_certificationrecordsService'
+import { shiftDays, ukToday } from '../utils/dates'
+import { averageMark, milestoneStatus } from '../utils/progress'
+import { readManagerAssignments } from './dataverseManagerAssignments'
+import { choice, dateOnly, guid, listDataverseRows, number } from './dataverseReads'
+import type { CohortApprentice, CohortOverview } from './workspaceService'
+
+type Profile = Pick<CohortApprentice, 'id' | 'name' | 'programme'>
+
+export async function readCohort(profiles: Profile[], includeAssignments: boolean): Promise<CohortOverview> {
+  const today = ukToday()
+  const windowEnd = shiftDays(today, 14)
+  const apprentices = profiles.map((profile) => ({
+    ...profile, average: null as number | null, upcoming: 0, overdue: 0, achieved: 0,
+    certifications: 0, evidenced: 0, skills: 0, marks: [] as { mark: number }[],
+  }))
+  const byId = new Map(apprentices.map((apprentice) => [apprentice.id, apprentice]))
+  const parent = '_shaunar_apprentice_value'
+  function requireApprentice(id: unknown, scopedIds: Set<string>) {
+    const key = guid(id)
+    const apprentice = byId.get(key)
+    if (!apprentice || !scopedIds.has(key)) throw new Error('Dataverse returned a row outside the cohort.')
+    return apprentice
+  }
+
+  for (let offset = 0; offset < apprentices.length; offset += 40) {
+    const scopedIds = new Set(apprentices.slice(offset, offset + 40).map((apprentice) => apprentice.id))
+    const filter = [...scopedIds].map((id) => `${parent} eq ${id}`).join(' or ')
+    const [marks, milestones, certifications, skills] = await Promise.all([
+      listDataverseRows(Academic.getAll, [parent, 'shaunar_mark'], filter),
+      listDataverseRows(Milestones.getAll, [parent, 'shaunar_dueon', 'shaunar_completedon'], filter),
+      listDataverseRows(Certifications.getAll, [parent, 'shaunar_certificationstatus'], filter),
+      listDataverseRows(Skills.getAll, [parent, 'shaunar_evidencestage'], filter),
+    ])
+    for (const row of marks) {
+      requireApprentice(row[parent], scopedIds).marks.push({ mark: number(row.shaunar_mark, 0, 100) })
+    }
+    for (const row of milestones) {
+      const apprentice = requireApprentice(row[parent], scopedIds)
+      const dueOn = dateOnly(row.shaunar_dueon)
+      const completedOn = row.shaunar_completedon == null ? null : dateOnly(row.shaunar_completedon)
+      const status = milestoneStatus({ dueOn, completedOn }, today)
+      if (status === 'Overdue') apprentice.overdue++
+      if (status === 'Upcoming' && dueOn < windowEnd) apprentice.upcoming++
+    }
+    for (const row of certifications) {
+      const apprentice = requireApprentice(row[parent], scopedIds)
+      apprentice.certifications++
+      if (choice(certificationStatuses, row.shaunar_certificationstatus) === 'Achieved') apprentice.achieved++
+    }
+    for (const row of skills) {
+      const apprentice = requireApprentice(row[parent], scopedIds)
+      apprentice.skills++
+      if (choice(evidenceStages, row.shaunar_evidencestage) === 'Evidenced') apprentice.evidenced++
+    }
+  }
+
+  const assignments = includeAssignments
+    ? await readManagerAssignments([...byId.keys()]).catch(() => undefined)
+    : undefined
+  const marks = apprentices.flatMap((row) => row.marks)
+  return {
+    assessments: marks.length,
+    average: averageMark(marks),
+    assignmentsUnavailable: includeAssignments && !assignments,
+    apprentices: apprentices.map(({ marks, ...row }) => ({
+      ...row, average: averageMark(marks), managers: assignments?.get(row.id),
+    })),
+  }
+}

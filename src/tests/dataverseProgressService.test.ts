@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { dataverseProgressService } from '../services/dataverseProgressService'
+import { readPersonalProgress } from '../services/dataverseProgressService'
 import { summariseProgress } from '../utils/progress'
 
 const reads = vi.hoisted(() => ({
-  context: vi.fn(), apprentice: vi.fn(), academic: vi.fn(), milestones: vi.fn(),
+  apprentice: vi.fn(), academic: vi.fn(), milestones: vi.fn(),
   certifications: vi.fn(), assignments: vi.fn(), skills: vi.fn(), reviews: vi.fn(),
 }))
-vi.mock('@microsoft/power-apps/app', () => ({ getContext: reads.context }))
 vi.mock('../generated/services/Shaunar_apprenticesService', () => ({ Shaunar_apprenticesService: { getAll: reads.apprentice } }))
 vi.mock('../generated/services/Shaunar_academicassessmentrecordsService', () => ({ Shaunar_academicassessmentrecordsService: { getAll: reads.academic } }))
 vi.mock('../generated/services/Shaunar_apprenticemilestonesService', () => ({ Shaunar_apprenticemilestonesService: { getAll: reads.milestones } }))
@@ -26,7 +25,6 @@ const page = <T>(data: T[], skipToken?: string) => ({ success: true, data, skipT
 beforeEach(() => {
   vi.resetAllMocks()
   for (const read of Object.values(reads)) read.mockResolvedValue(page([]))
-  reads.context.mockResolvedValue({ user: { systemUserId: userId } })
   reads.apprentice.mockResolvedValue(page([{
     shaunar_apprenticeid: apprentice, _shaunar_dataverseuser_value: userId, shaunar_fullname: 'Test Apprentice',
     shaunar_preferredname: 'Test', shaunar_programme: 'Test Programme', shaunar_level: 6,
@@ -57,7 +55,7 @@ describe('Dataverse progress reader', () => {
       shaunar_scheduledon: '2026-12-15', shaunar_reviewstatus: 587780000,
     }]))
 
-    const result = await dataverseProgressService.getCurrentProgress()
+    const result = await readPersonalProgress(userId)
     expect(reads.apprentice).toHaveBeenCalledWith(expect.objectContaining({ filter: `_shaunar_dataverseuser_value eq ${userId}` }))
     expect(reads.academic).toHaveBeenNthCalledWith(2, expect.objectContaining({ filter: `_shaunar_apprentice_value eq ${apprentice}`, skipToken: 'page-2' }))
     expect(reads.skills).toHaveBeenCalledWith(expect.objectContaining({ filter: `shaunar_skillid eq ${skill}` }))
@@ -70,31 +68,30 @@ describe('Dataverse progress reader', () => {
   })
 
   it('denies a user without a trusted Dataverse identity before querying', async () => {
-    reads.context.mockResolvedValue({ user: { objectId: userId } })
-    await expect(dataverseProgressService.getCurrentProgress()).resolves.toEqual({ kind: 'denied' })
+    await expect(readPersonalProgress()).resolves.toEqual({ kind: 'denied' })
     expect(reads.apprentice).not.toHaveBeenCalled()
   })
 
   it('returns empty for a visible zero-match profile lookup', async () => {
     reads.apprentice.mockResolvedValue(page([]))
-    await expect(dataverseProgressService.getCurrentProgress()).resolves.toEqual({ kind: 'empty' })
+    await expect(readPersonalProgress(userId)).resolves.toEqual({ kind: 'empty' })
     expect(reads.academic).not.toHaveBeenCalled()
   })
 
   it('rejects a child row scoped to a different apprentice', async () => {
     reads.academic.mockResolvedValue(page([{ _shaunar_apprentice_value: id(20), shaunar_academicassessmentrecordid: id(21) }]))
-    await expect(dataverseProgressService.getCurrentProgress()).rejects.toThrow('another profile')
+    await expect(readPersonalProgress(userId)).rejects.toThrow('another profile')
   })
 
   it('keeps explicit permission errors separate from retryable errors', async () => {
     reads.academic.mockResolvedValueOnce({ success: false, error: { status: 403 } })
-    await expect(dataverseProgressService.getCurrentProgress()).resolves.toEqual({ kind: 'denied' })
+    await expect(readPersonalProgress(userId)).resolves.toEqual({ kind: 'denied' })
     reads.academic.mockRejectedValueOnce(new Error('Network unavailable'))
-    await expect(dataverseProgressService.getCurrentProgress()).rejects.toThrow('Network unavailable')
+    await expect(readPersonalProgress(userId)).rejects.toThrow('Network unavailable')
   })
 
   it('rejects a repeated continuation instead of calculating from partial data', async () => {
     reads.academic.mockResolvedValue(page([], 'same-token'))
-    await expect(dataverseProgressService.getCurrentProgress()).rejects.toThrow('repeated a continuation')
+    await expect(readPersonalProgress(userId)).rejects.toThrow('repeated a continuation')
   })
 })
