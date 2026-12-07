@@ -106,6 +106,17 @@ export function Workspace({ identity, load, administration = false, managerDrill
           }] : []),
         ]} empty={term ? 'No apprentices match your search.' : 'No apprentice profiles are available.'} />
       </Panel>
+      {managerDrilldown && <Panel title="Certification progress by apprentice">
+        <RecordTable label="Certification progress by apprentice" rows={visibleApprentices} columns={[
+          { title: 'Apprentice', cell: row => <Link className="text-link" to={`/manager/apprentices/${row.id}/certifications`}>{row.name} certifications</Link> },
+          { title: 'Achieved', cell: row => `${row.achieved} of ${row.certifications}` },
+          { title: 'Planned', cell: row => row.certificationSummary?.planned ?? '—' },
+          { title: 'In progress', cell: row => row.certificationSummary?.inProgress ?? '—' },
+          { title: 'Expiring soon', cell: row => row.certificationSummary?.expiring ?? '—' },
+          { title: 'Expired', cell: row => row.certificationSummary?.expired ?? '—' },
+          { title: 'Achievement rate', cell: row => displayAverage(row.certificationSummary?.rate ?? null) },
+        ]} empty={term ? 'No apprentices match your search.' : 'No apprentice profiles are available.'} />
+      </Panel>}
     </>
   )
 }

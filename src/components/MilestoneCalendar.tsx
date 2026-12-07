@@ -7,7 +7,7 @@ import { MilestoneStatus } from './Status'
 const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export function MilestoneCalendar({ records, today, onDetails }: {
-  records: readonly Milestone[]; today: string; onDetails: (id: string) => void
+  records: readonly Milestone[]; today: string; onDetails: (id: string, trigger: HTMLButtonElement) => void
 }) {
   const [selected, setSelected] = useState(today)
   const grid = useRef<HTMLDivElement>(null)
@@ -40,7 +40,10 @@ export function MilestoneCalendar({ records, today, onDetails }: {
         return <button type="button" key={day} className="calendar-day" data-other-month={monthStart(day) !== shownMonth}
           aria-label={`${formatDate(day)}, ${count} ${count === 1 ? 'milestone' : 'milestones'}`}
           aria-current={day === today ? 'date' : undefined} aria-pressed={selected === day}
-          tabIndex={selected === day ? 0 : -1} onClick={() => setSelected(day)}
+          tabIndex={selected === day ? 0 : -1} onClick={() => {
+            moveFocus.current = monthStart(day) !== shownMonth
+            setSelected(day)
+          }}
           onKeyDown={(event) => {
             const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
             const offset = offsets[event.key]
@@ -57,7 +60,7 @@ export function MilestoneCalendar({ records, today, onDetails }: {
     <h3>Milestones on <time dateTime={selected}>{formatDate(selected)}</time></h3>
     {byDay.get(selected)?.length ? <ul className="record-list">
       {byDay.get(selected)?.map(row => <li className="record-row" key={row.id}>
-        <button className="text-link" type="button" onClick={() => onDetails(row.id)}>{row.title}</button>
+        <button className="text-link" type="button" onClick={event => onDetails(row.id, event.currentTarget)}>{row.title}</button>
         <MilestoneStatus status={milestoneStatus(row, today)} />
       </li>)}
     </ul> : <p className="empty-copy">No milestones match this date.</p>}

@@ -1,3 +1,4 @@
+import { CertificationsPage } from './pages/admin/CertificationsPage'
 import { MilestonesPage } from './pages/admin/MilestonesPage'
 import { AddAssessmentPage, AcademicRecordsPage, AssessmentPage } from './pages/admin/AcademicRecordsPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -67,7 +68,7 @@ export default function App({ source }: { source: AppSource }) {
         {!synthetic && <Route path="access-denied" element={<WorkspaceMessage kind="denied" retry={workspace.retry} />} />}
         <Route path="academic" element={progress && personalService ? <AcademicProgress progress={progress} /> : progressMessage} />
         <Route path="deadlines" element={state.kind === 'ready' && personalService ? <Deadlines {...state} /> : progressMessage} />
-        <Route path="certifications" element={progress && personalService ? <Certifications progress={progress} /> : progressMessage} />
+        <Route path="certifications" element={state.kind === 'ready' && personalService ? <Certifications {...state} /> : progressMessage} />
         <Route path="skills" element={progress && personalService ? <Skills progress={progress} /> : progressMessage} />
         <Route path="reviews" element={progress && personalService ? <Reviews progress={progress} /> : progressMessage} />
         <Route path="manager" element={synthetic ? <Placeholder title="Manager dashboard"
@@ -75,6 +76,8 @@ export default function App({ source }: { source: AppSource }) {
           ? <Workspace key="manager" identity={access.identity} load={access.manager} managerDrilldown={Boolean(access.managerProfile)} /> : locked} />
         {!synthetic && <Route path="manager/apprentices/:id" element={access?.managerProfile
           ? <ManagerApprenticePage read={access.managerProfile} /> : locked} />}
+        {!synthetic && <Route path="manager/apprentices/:id/certifications" element={access?.managerProfile
+          ? <ManagerApprenticePage read={access.managerProfile} certificationsOnly /> : locked} />}
         {!synthetic && <Route path="admin" element={access?.administrator
           ? <Workspace key="administrator" identity={access.identity} load={access.administrator} administration /> : locked} />}
         {!synthetic && <Route path="admin/apprentices" element={apprenticeManagement
@@ -99,8 +102,10 @@ export default function App({ source }: { source: AppSource }) {
           ? <AssessmentPage key="edit" service={academicAdministration} edit /> : locked} />}
         {!synthetic && <Route path="admin/deadlines" element={access?.administrator && access.milestones
           ? <MilestonesPage service={access.milestones} /> : locked} />}
+        {!synthetic && <Route path="admin/certifications" element={access?.administrator && access.certifications
+          ? <CertificationsPage service={access.certifications} /> : locked} />}
         {!synthetic && navigation.filter(({ group, path }) =>
-          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic', '/admin/deadlines'].includes(path),
+          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic', '/admin/deadlines', '/admin/certifications'].includes(path),
         ).map(({ path, title }) => <Route path={path} key={path} element={access?.administrator
           ? <Placeholder title={title} description="This administration page is planned for a later increment." /> : locked} />)}
         <Route path="analytics" element={synthetic || access ? <Placeholder title="Analytics & reporting"

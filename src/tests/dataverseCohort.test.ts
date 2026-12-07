@@ -83,6 +83,21 @@ describe('Dataverse cohort overview', () => {
     }))
   })
 
+  it('reports certification progress and expiry by authorised apprentice', async () => {
+    reads.certifications.mockResolvedValue(page([
+      { ...parent, shaunar_certificationstatus: 587780000 },
+      { ...parent, shaunar_certificationstatus: 587780002, shaunar_expirydate: '2026-12-05' },
+      { _shaunar_apprentice_value: second, shaunar_certificationstatus: 587780002, shaunar_expirydate: '2027-01-05T00:00:00Z' },
+    ]))
+    await expect(readCohort([profile, { ...profile, id: second }], false)).resolves.toMatchObject({
+      apprentices: [
+        { id, achieved: 1, certifications: 2, certificationSummary: { planned: 1, expired: 1, expiring: 0, rate: 50 } },
+        { id: second, achieved: 1, certifications: 1, certificationSummary: { planned: 0, expired: 0, expiring: 1, rate: 100 } },
+      ],
+    })
+    await expect(readCohort([profile], false)).rejects.toThrow('outside the cohort')
+  })
+
   it('reports optional share lookup failures without replacing verified metrics', async () => {
     reads.shares.mockRejectedValue(new Error('Share lookup failed'))
     await expect(readCohort([profile], true)).resolves.toMatchObject({

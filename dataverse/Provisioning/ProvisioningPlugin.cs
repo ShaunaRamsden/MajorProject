@@ -22,6 +22,10 @@ namespace Apsi.Dataverse
         private const string CreateAssessment = "shaunar_CreateAcademicAssessment";
         internal const string CreateMilestone = "shaunar_CreateMilestone";
         internal const string UpdateMilestone = "shaunar_UpdateMilestone";
+        internal const string CreateCertification = "shaunar_CreateCertification";
+        internal const string UpdateCertification = "shaunar_UpdateCertification";
+        private enum ChildKind { Academic, Milestone, Certification }
+
         private const string ChangeAssignment = "shaunar_ChangeManagerAssignment";
         private const string UpdateAssessment = "shaunar_UpdateAcademicAssessment";
 
@@ -36,14 +40,26 @@ namespace Apsi.Dataverse
                 throw Refuse("The Dataverse caller service is unavailable.");
             var service = factory.CreateOrganizationService(context.InitiatingUserId);
             var input = context.InputParameters;
-            if (context.MessageName == UpdateAssessment || context.MessageName == UpdateMilestone)
+            var updateKind = context.MessageName switch
             {
-                UpdateChild(context, service, context.MessageName == UpdateMilestone);
+                UpdateAssessment => (ChildKind?)ChildKind.Academic,
+                UpdateMilestone => ChildKind.Milestone,
+                UpdateCertification => ChildKind.Certification,
+                _ => null,
+            };
+            if (updateKind.HasValue)
+            {
+                UpdateChild(context, service, updateKind.Value);
                 return;
             }
-            bool academic = context.MessageName == CreateAssessment;
-            bool milestone = context.MessageName == CreateMilestone;
-            if (!academic && !milestone && context.MessageName != ChangeAssignment) throw Refuse("Unsupported provisioning operation.");
+            var createKind = context.MessageName switch
+            {
+                CreateAssessment => (ChildKind?)ChildKind.Academic,
+                CreateMilestone => ChildKind.Milestone,
+                CreateCertification => ChildKind.Certification,
+                _ => null,
+            };
+            if (!createKind.HasValue && context.MessageName != ChangeAssignment) throw Refuse("Unsupported provisioning operation.");
 
             var apprentice = new EntityReference(Apprentice, RequiredGuid(input, "ApprenticeId"));
             var requestId = RequiredGuid(input, "RequestId").ToString("D");
@@ -57,8 +73,8 @@ namespace Apsi.Dataverse
             RequireRights(service, context.InitiatingUserId, apprentice,
                 AccessRights.WriteAccess | AccessRights.ShareAccess | AccessRights.AssignAccess);
             EnsureEnabled(service, owner.Id, false);
-            var requestedManager = academic || milestone ? null : OptionalGuid(input, "ManagerId");
-            var childInput = academic || milestone ? ReadChild(input, milestone) : null;
+            var requestedManager = createKind.HasValue ? null : OptionalGuid(input, "ManagerId");
+            var childInput = createKind.HasValue ? ReadChild(input, createKind.Value) : null;
             var hash = Fingerprint(context.MessageName, apprentice.Id, generation, requestedManager, childInput);
             var replay = FindOne(service, Receipt, "shaunar_requestid", requestId);
             if (replay != null)
@@ -75,14 +91,8 @@ namespace Apsi.Dataverse
 
             var assignment = FindOne(service, Assignment, Apprentice, apprentice.Id)
                 ?? throw Refuse("No authoritative assignment has been provisioned for this apprentice.");
-            var team = assignment.GetAttributeValue<EntityReference>(Team);
             var currentManager = assignment.GetAttributeValue<EntityReference>(Manager)?.Id;
-            if (team == null || team.LogicalName != "team") throw Refuse("The dedicated access team could not be verified.");
-            var teamRow = service.Retrieve("team", team.Id, new ColumnSet("teamtype", "systemmanaged"));
-            if (teamRow.GetAttributeValue<OptionSetValue>("teamtype")?.Value != 1 ||
-                teamRow.GetAttributeValue<bool>("systemmanaged"))
-                throw Refuse("The dedicated access team could not be verified.");
-            VerifyMembership(service, team.Id, currentManager);
+            var team = VerifiedTeam(service, assignment, currentManager);
             if (assignment.GetAttributeValue<string>(Generation) != generation)
                 throw Refuse("The assignment has changed. Reload and try again.");
 
@@ -98,15 +108,22 @@ namespace Apsi.Dataverse
                 if (!currentManager.HasValue || currentManager.Value == owner.Id)
                     throw Refuse("Assign an eligible manager other than the apprentice before creating a protected record.");
                 EnsureEnabled(service, currentManager.Value, true);
-                if (academic) EnsureUniqueAssessment(service, apprentice.Id, childInput);
+                if (createKind == ChildKind.Academic) EnsureUniqueAssessment(service, apprentice.Id, childInput);
+                if (createKind == ChildKind.Certification) CertificationInput.ValidateAchievement(childInput, null);
                 childInput[Apprentice] = apprentice;
                 childInput["ownerid"] = owner;
                 savedId = service.Create(childInput);
                 var child = new EntityReference(childInput.LogicalName, savedId);
-                var saved = service.Retrieve(child.LogicalName, savedId, new ColumnSet(Apprentice, "ownerid"));
+                var returnedFields = createKind == ChildKind.Certification
+                    ? CertificationInput.Parameters.Values.Concat(new[] { Apprentice, "ownerid" }).ToArray()
+                    : new[] { Apprentice, "ownerid" };
+                var saved = service.Retrieve(child.LogicalName, savedId, new ColumnSet(returnedFields));
                 if (saved.GetAttributeValue<EntityReference>(Apprentice)?.Id != apprentice.Id ||
                     saved.GetAttributeValue<EntityReference>("ownerid")?.Id != owner.Id)
                     throw Refuse("The created record owner or relationship could not be verified.");
+                if (createKind == ChildKind.Certification &&
+                    !MatchesFields(childInput, saved, CertificationInput.Parameters.Values))
+                    throw Refuse("The created certification fields could not be verified.");
                 service.Execute(new GrantAccessRequest
                 {
                     Target = child,
@@ -145,12 +162,13 @@ namespace Apsi.Dataverse
             Confirm(context, requestId, savedId, apprentice.Id, requestedManager);
         }
 
-        private static void UpdateChild(IPluginExecutionContext context, IOrganizationService service, bool milestone)
+        private static void UpdateChild(IPluginExecutionContext context, IOrganizationService service, ChildKind kind)
         {
-            var id = RequiredGuid(context.InputParameters, milestone ? "MilestoneId" : "AssessmentId");
-            var target = new EntityReference(milestone ? MilestoneInput.Table : AcademicInput.Table, id);
+            var (table, idParameter, fields) = ChildDefinition(kind);
+            var id = RequiredGuid(context.InputParameters, idParameter);
+            var target = new EntityReference(table, id);
             RequireRights(service, context.InitiatingUserId, target, AccessRights.WriteAccess);
-            var columns = (milestone ? MilestoneInput.Parameters : AcademicInput.Parameters).Values.Concat(new[] { Apprentice, "ownerid", "statecode", "versionnumber" }).ToArray();
+            var columns = fields.Values.Concat(new[] { Apprentice, "ownerid", "statecode", "versionnumber" }).ToArray();
             var current = service.Retrieve(target.LogicalName, id, new ColumnSet(columns));
             var expected = context.InputParameters.TryGetValue("ExpectedRowVersion", out var raw) ? raw as string : null;
             if (string.IsNullOrEmpty(expected) || current.GetAttributeValue<OptionSetValue>("statecode")?.Value != 0)
@@ -163,9 +181,9 @@ namespace Apsi.Dataverse
                 throw Refuse("The record owner could not be verified.");
             RequireRights(service, context.InitiatingUserId, parent,
                 AccessRights.WriteAccess | AccessRights.ShareAccess | AccessRights.AssignAccess);
-            var update = ReadChild(context.InputParameters, milestone);
+            var update = ReadChild(context.InputParameters, kind);
             update.Id = id;
-            var requestId = milestone ? RequiredGuid(context.InputParameters, "RequestId").ToString("D") : null;
+            var requestId = kind == ChildKind.Academic ? null : RequiredGuid(context.InputParameters, "RequestId").ToString("D");
             var hash = Fingerprint(context.MessageName, id, expected!, null, update);
             if (requestId != null)
             {
@@ -188,15 +206,34 @@ namespace Apsi.Dataverse
             {
                 ["shaunar_coordinationtoken"] = Guid.NewGuid().ToString("D"),
             });
-            if (!milestone && AcademicInput.Identity(update) != AcademicInput.Identity(current))
+            if (kind == ChildKind.Academic && AcademicInput.Identity(update) != AcademicInput.Identity(current))
                 EnsureUniqueAssessment(service, parent.Id, update);
+            EntityReference? team = null;
+            Guid? manager = null;
+            PrincipalAccess[]? previousShares = null;
+            if (kind == ChildKind.Certification)
+            {
+                CertificationInput.ValidateAchievement(update, current);
+                manager = assignment.GetAttributeValue<EntityReference>(Manager)?.Id;
+                team = VerifiedTeam(service, assignment, manager);
+                previousShares = VerifyManagedShare(service, target, team.Id);
+            }
             ConditionalUpdate(service, current, update);
             var saved = service.Retrieve(target.LogicalName, id, new ColumnSet(columns));
             if (saved.GetAttributeValue<EntityReference>(Apprentice)?.Id != parent.Id ||
                 saved.GetAttributeValue<EntityReference>("ownerid")?.Id != owner.Id ||
                 saved.GetAttributeValue<OptionSetValue>("statecode")?.Value != 0 ||
-                update.Attributes.Any(pair => !Equals(pair.Value, saved.Attributes.TryGetValue(pair.Key, out var value) ? value : null)))
+                !MatchesFields(update, saved, update.Attributes.Keys))
                 throw Refuse("The saved record and owner could not be confirmed.");
+            if (team != null)
+            {
+                var currentShares = VerifyManagedShare(service, target, team.Id);
+                if (previousShares!.Length != currentShares.Length || previousShares.Any(previous =>
+                    !currentShares.Any(currentShare => currentShare.Principal.LogicalName == previous.Principal.LogicalName &&
+                        currentShare.Principal.Id == previous.Principal.Id && currentShare.AccessMask == previous.AccessMask)))
+                    throw Refuse("Certification record shares changed during the update.");
+                if (manager.HasValue) RequireReadOnly(service, manager.Value, target);
+            }
             if (requestId != null)
             {
                 RecordReceipt(service, context, requestId, hash, id);
@@ -221,20 +258,42 @@ namespace Apsi.Dataverse
             });
         }
 
-        private static Entity ReadChild(ParameterCollection input, bool milestone)
+        private static bool MatchesFields(Entity expected, Entity actual, IEnumerable<string> fields) =>
+            fields.All(field => Equals(expected.Attributes.TryGetValue(field, out var input) ? input : null,
+                actual.Attributes.TryGetValue(field, out var value) ? value : null));
+
+        private static (string Table, string IdParameter, Dictionary<string, string> Fields) ChildDefinition(ChildKind kind) =>
+            kind switch
+            {
+                ChildKind.Academic => (AcademicInput.Table, "AssessmentId", AcademicInput.Parameters),
+                ChildKind.Milestone => (MilestoneInput.Table, "MilestoneId", MilestoneInput.Parameters),
+                ChildKind.Certification => (CertificationInput.Table, "CertificationId", CertificationInput.Parameters),
+                _ => throw Refuse("Unsupported child table."),
+            };
+
+        private static Entity ReadChild(ParameterCollection input, ChildKind kind)
         {
-            var row = new Entity(milestone ? MilestoneInput.Table : AcademicInput.Table);
-            foreach (var pair in milestone ? MilestoneInput.Parameters : AcademicInput.Parameters)
+            var (table, _, fields) = ChildDefinition(kind);
+            var row = new Entity(table);
+            foreach (var pair in fields)
             {
                 input.TryGetValue(pair.Key, out var value);
                 row[pair.Value] = value is string text ? (string.IsNullOrWhiteSpace(text) ? null : text.Trim()) : value;
             }
-            if (milestone)
+            switch (kind)
             {
-                if (row["shaunar_category"] is int category) row["shaunar_category"] = new OptionSetValue(category);
-                MilestoneInput.Validate(row, MilestoneInput.UkToday());
+                case ChildKind.Milestone:
+                    if (row["shaunar_category"] is int category) row["shaunar_category"] = new OptionSetValue(category);
+                    MilestoneInput.Validate(row, MilestoneInput.UkToday());
+                    break;
+                case ChildKind.Certification:
+                    if (row[CertificationInput.Status] is int status) row[CertificationInput.Status] = new OptionSetValue(status);
+                    CertificationInput.Validate(row, MilestoneInput.UkToday());
+                    break;
+                default:
+                    AcademicInput.Validate(row);
+                    break;
             }
-            else AcademicInput.Validate(row);
             return row;
         }
 
@@ -284,7 +343,7 @@ namespace Apsi.Dataverse
         private static IEnumerable<EntityReference> ProtectedRecords(IOrganizationService service, EntityReference apprentice)
         {
             yield return apprentice;
-            foreach (var table in new[] { AcademicInput.Table, "shaunar_apprenticemilestone", "shaunar_certificationrecord",
+            foreach (var table in new[] { AcademicInput.Table, MilestoneInput.Table, CertificationInput.Table,
                 "shaunar_apprenticeskill", "shaunar_apprenticereview" })
             {
                 var query = new QueryExpression(table) { ColumnSet = new ColumnSet(false) };
@@ -308,6 +367,18 @@ namespace Apsi.Dataverse
             if (service.RetrieveMultiple(query).Entities.Count != 1) throw Refuse("The selected user is not an eligible APSI Manager.");
         }
 
+        private static EntityReference VerifiedTeam(IOrganizationService service, Entity assignment, Guid? currentManager)
+        {
+            var team = assignment.GetAttributeValue<EntityReference>(Team);
+            if (team == null || team.LogicalName != "team") throw Refuse("The dedicated access team could not be verified.");
+            var teamRow = service.Retrieve("team", team.Id, new ColumnSet("teamtype", "systemmanaged"));
+            if (teamRow.GetAttributeValue<OptionSetValue>("teamtype")?.Value != 1 ||
+                teamRow.GetAttributeValue<bool>("systemmanaged"))
+                throw Refuse("The dedicated access team could not be verified.");
+            VerifyMembership(service, team.Id, currentManager);
+            return team;
+        }
+
         private static void VerifyMembership(IOrganizationService service, Guid teamId, Guid? manager)
         {
             var query = new QueryExpression("systemuser") { ColumnSet = new ColumnSet(false), TopCount = 2 };
@@ -317,13 +388,14 @@ namespace Apsi.Dataverse
                 throw Refuse("The dedicated team membership did not match the authoritative assignment.");
         }
 
-        private static void VerifyManagedShare(IOrganizationService service, EntityReference target, Guid teamId, bool newlyCreated = false)
+        private static PrincipalAccess[] VerifyManagedShare(IOrganizationService service, EntityReference target, Guid teamId, bool newlyCreated = false)
         {
             var result = (RetrieveSharedPrincipalsAndAccessResponse)service.Execute(new RetrieveSharedPrincipalsAndAccessRequest { Target = target });
             var managed = result.PrincipalAccesses.Where(item => item.Principal.LogicalName == "team" && item.Principal.Id == teamId).ToArray();
             if (managed.Length != 1 || managed[0].AccessMask != AccessRights.ReadAccess ||
                 (newlyCreated && result.PrincipalAccesses.Length != 1))
                 throw Refuse("The dedicated managed Read share could not be verified.");
+            return result.PrincipalAccesses;
         }
 
         private static AccessRights Rights(IOrganizationService service, Guid userId, EntityReference target) =>

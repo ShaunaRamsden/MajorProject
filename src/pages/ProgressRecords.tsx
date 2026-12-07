@@ -1,3 +1,4 @@
+import { CertificationWorkspace } from '../components/CertificationWorkspace'
 import { PageHeading } from '../components/PageHeading'
 import { Panel } from '../components/Panel'
 import { RecordTable } from '../components/RecordTable'
@@ -7,21 +8,11 @@ import { formatDate } from '../utils/dates'
 
 type PageProps = { progress: ApprenticeProgress }
 
-export function Certifications({ progress }: PageProps) {
-  const labels = { achieved: 'Achieved', 'in-progress': 'In progress', planned: 'Planned' }
-
-  return (
-    <>
-      <PageHeading title="Certifications" description="Track certifications alongside your apprenticeship." />
-      <Panel title="Certification records">
-        <RecordTable label="Certifications" rows={progress.certifications} columns={[
-          { title: 'Certification', cell: (row) => row.name },
-          { title: 'Provider', cell: (row) => row.provider },
-          { title: 'Status', cell: (row) => <Status tone={row.status === 'achieved' ? 'green' : 'neutral'}>{labels[row.status]}</Status> },
-        ]} empty="No certifications have been recorded." />
-      </Panel>
-    </>
-  )
+export function Certifications({ progress, today }: PageProps & { today: string }) {
+  return <>
+    <PageHeading title="Certifications" description="Review your achievements, targets and upcoming expiry dates." />
+    <CertificationWorkspace records={progress.certifications} today={today} />
+  </>
 }
 
 export function Skills({ progress }: PageProps) {

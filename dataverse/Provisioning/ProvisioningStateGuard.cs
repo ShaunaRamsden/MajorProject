@@ -15,7 +15,8 @@ namespace Apsi.Dataverse
                 !(parent.MessageName == "shaunar_CreateAcademicAssessment" ||
                   parent.MessageName == "shaunar_ChangeManagerAssignment" ||
                   parent.MessageName == "shaunar_UpdateAcademicAssessment" || parent.MessageName == ProvisioningPlugin.CreateMilestone ||
-                  parent.MessageName == ProvisioningPlugin.UpdateMilestone))
+                  parent.MessageName == ProvisioningPlugin.UpdateMilestone || parent.MessageName == ProvisioningPlugin.CreateCertification ||
+                  parent.MessageName == ProvisioningPlugin.UpdateCertification))
                 throw new InvalidPluginExecutionException("Provisioning state can only be changed by a verified APSI action.");
 
             if (context.PrimaryEntityName == "shaunar_managerassignment" && context.MessageName == "Update") return;

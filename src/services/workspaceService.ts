@@ -1,3 +1,4 @@
+import type { CertificationAdministration } from './certificationAdministration'
 import type { MilestoneAdministration } from './milestoneAdministration'
 import type { AcademicAdministration } from './academicAdministration'
 import type { ProgressService } from './progressService'
@@ -21,6 +22,7 @@ export interface CohortApprentice {
   completedMilestones?: number
   achieved: number
   certifications: number
+  certificationSummary?: { planned: number; inProgress: number; expiring: number; expired: number; rate: number | null }
   evidenced: number
   skills: number
   managers?: string[]
@@ -47,6 +49,7 @@ export type WorkspaceResult =
       managers?: ManagerAdministration
       academic?: AcademicAdministration
       milestones?: MilestoneAdministration
+      certifications?: CertificationAdministration
     }
   | { kind: 'denied' }
 

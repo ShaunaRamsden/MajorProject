@@ -19,10 +19,10 @@ export function makeDemoProgress(today: string): ApprenticeProgress {
       { id: 'a6', apprenticeId, module: 'Major Project', assessment: 'Project proposal', markedOn: on(-2), mark: 84 },
     ],
     certifications: [
-      { id: 'c1', apprenticeId, name: 'Azure Fundamentals', provider: 'Microsoft', status: 'achieved' },
-      { id: 'c2', apprenticeId, name: 'Security, Compliance, and Identity Fundamentals', provider: 'Microsoft', status: 'achieved' },
-      { id: 'c3', apprenticeId, name: 'Power Platform Fundamentals', provider: 'Microsoft', status: 'in-progress' },
-      { id: 'c4', apprenticeId, name: 'Azure Developer Associate', provider: 'Microsoft', status: 'planned' },
+      { id: 'c1', apprenticeId, name: 'Azure Fundamentals', provider: 'Microsoft', status: 'achieved', achievedOn: on(-98) },
+      { id: 'c2', apprenticeId, name: 'Security, Compliance, and Identity Fundamentals', provider: 'Microsoft', status: 'achieved', achievedOn: on(-220) },
+      { id: 'c3', apprenticeId, name: 'Power Platform Fundamentals', provider: 'Microsoft', status: 'in-progress', targetOn: on(18) },
+      { id: 'c4', apprenticeId, name: 'Azure Developer Associate', provider: 'Microsoft', status: 'planned', targetOn: on(50) },
     ],
     skills: [
       { id: 's1', name: 'Software design principles', kind: 'Knowledge' },

@@ -1,6 +1,7 @@
+import { certificationMetricsColumns, mapCertificationDates } from './dataverseCertificationRecords'
+import { certificationSummary } from '../utils/certifications'
 import { readMark } from './dataverseAcademicRecords'
 import { Shaunar_apprenticeskillsshaunar_evidencestage as evidenceStages } from '../generated/models/Shaunar_apprenticeskillsModel'
-import { Shaunar_certificationrecordsshaunar_certificationstatus as certificationStatuses } from '../generated/models/Shaunar_certificationrecordsModel'
 import { Shaunar_academicassessmentrecordsService as Academic } from '../generated/services/Shaunar_academicassessmentrecordsService'
 import { Shaunar_apprenticemilestonesService as Milestones } from '../generated/services/Shaunar_apprenticemilestonesService'
 import { Shaunar_apprenticeskillsService as Skills } from '../generated/services/Shaunar_apprenticeskillsService'
@@ -17,8 +18,8 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
   const today = ukToday()
   const windowEnd = shiftDays(today, 14)
   const apprentices = profiles.map((profile) => ({
-    ...profile, average: null as number | null, upcoming: 0, overdue: 0, completedMilestones: 0, achieved: 0,
-    certifications: 0, evidenced: 0, skills: 0, marks: [] as { mark: number }[],
+    ...profile, average: null as number | null, upcoming: 0, overdue: 0, completedMilestones: 0,
+    certificates: [] as ReturnType<typeof mapCertificationDates>[], evidenced: 0, skills: 0, marks: [] as { mark: number }[],
   }))
   const byId = new Map(apprentices.map((apprentice) => [apprentice.id, apprentice]))
   const parent = '_shaunar_apprentice_value'
@@ -35,7 +36,7 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
     const [marks, milestones, certifications, skills] = await Promise.all([
       listDataverseRows(Academic.getAll, [parent, 'shaunar_mark'], filter),
       listDataverseRows(Milestones.getAll, [parent, 'shaunar_dueon', 'shaunar_completedon'], filter),
-      listDataverseRows(Certifications.getAll, [parent, 'shaunar_certificationstatus'], filter),
+      listDataverseRows(Certifications.getAll, certificationMetricsColumns, filter),
       listDataverseRows(Skills.getAll, [parent, 'shaunar_evidencestage'], filter),
     ])
     for (const row of marks) {
@@ -54,8 +55,7 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
     }
     for (const row of certifications) {
       const apprentice = requireApprentice(row[parent], scopedIds)
-      apprentice.certifications++
-      if (choice(certificationStatuses, row.shaunar_certificationstatus) === 'Achieved') apprentice.achieved++
+      apprentice.certificates.push(mapCertificationDates(row))
     }
     for (const row of skills) {
       const apprentice = requireApprentice(row[parent], scopedIds)
@@ -72,8 +72,10 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
     assessments: marks.length,
     average: averageMark(marks),
     assignmentsUnavailable: includeAssignments && !assignments,
-    apprentices: apprentices.map(({ marks, ...row }) => ({
-      ...row, average: averageMark(marks), managers: assignments?.get(row.id),
-    })),
+    apprentices: apprentices.map(({ marks, certificates, ...row }) => {
+      const summary = certificationSummary(certificates, today)
+      return { ...row, average: averageMark(marks), managers: assignments?.get(row.id),
+        achieved: summary.achieved, certifications: summary.total, certificationSummary: summary }
+    }),
   }
 }

@@ -41,6 +41,16 @@ function open(path: string, options: { managers?: ManagerAdministration; manager
 }
 
 describe('manager workspaces', () => {
+  it('opens the certification drill-down through the scoped manager profile reader', async () => {
+    const managerProfile = vi.fn().mockResolvedValue(makeDemoProgress('2026-12-07'))
+    const user = open('/manager', { managerProfile })
+    const table = await screen.findByRole('table', { name: 'Certification progress by apprentice' })
+    await user.click(within(table).getByRole('link', { name: 'Fictional Apprentice A certifications' }))
+    expect(await screen.findByRole('table', { name: 'Certifications' })).toBeTruthy()
+    expect(managerProfile).toHaveBeenCalledWith('apprentice-a')
+    expect(screen.queryByRole('button', { name: 'Add certification' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Record achievement' })).toBeNull()
+  })
   it('filters and sorts the administrator directory, shows conflicts and opens an individual manager', async () => {
     const user = open('/admin/managers', { managers: { load: async () => directory } })
     const table = await screen.findByRole('table', { name: 'Manager directory' })

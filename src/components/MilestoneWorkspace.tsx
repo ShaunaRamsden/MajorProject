@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDate } from '../utils/dates'
 import { milestoneStatus, milestoneSummary } from '../utils/milestones'
 import { milestoneCategories } from '../utils/milestoneForm'
@@ -10,7 +10,7 @@ import { MilestoneCalendar } from './MilestoneCalendar'
 
 const clear = { search: '', apprentice: '', category: '', status: '', from: '', to: '' }
 const statuses = ['Upcoming', 'Due today', 'Overdue', 'Complete', 'No due date'] as const
-type Sort = 'title' | 'category' | 'dueOn' | 'status'
+type Sort = 'title' | 'apprenticeName' | 'category' | 'dueOn' | 'status' | 'completedOn'
 const displayDay = (day: string | null) => day ? <time dateTime={day}>{formatDate(day)}</time> : '—'
 
 export function MilestoneWorkspace({ records, today, apprentices, onEdit }: {
@@ -21,13 +21,29 @@ export function MilestoneWorkspace({ records, today, apprentices, onEdit }: {
   const [view, setView] = useState<'list' | 'calendar'>('list')
   const [sort, setSort] = useState<{ field: Sort; ascending: boolean }>({ field: 'dueOn', ascending: true })
   const [selectedId, setSelectedId] = useState<string>()
+  const detailsHeading = useRef<HTMLHeadingElement>(null)
+  const detailsTrigger = useRef<HTMLButtonElement>(null)
+  const viewControls = useRef<HTMLDivElement>(null)
   const names = new Map(apprentices?.map(row => [row.id, row.name]))
   const summary = milestoneSummary(records, today)
   const selected = records.find(row => row.id === selectedId)
+  useEffect(() => {
+    if (selectedId) detailsHeading.current?.focus()
+  }, [selectedId])
+  function openDetails(id: string, trigger: HTMLButtonElement) {
+    detailsTrigger.current = trigger
+    if (id === selectedId) detailsHeading.current?.focus()
+    setSelectedId(id)
+  }
+  function closeDetails() {
+    setSelectedId(undefined)
+    if (detailsTrigger.current?.isConnected) detailsTrigger.current.focus()
+    else viewControls.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus()
+  }
   const query = filters.search.trim().toLocaleLowerCase('en-GB')
   const badRange = Boolean(filters.from && filters.to && filters.from > filters.to)
-  const rows = records.map(row => ({ ...row, status: milestoneStatus(row, today) }))
-    .filter(row => !badRange && `${row.title} ${row.description ?? ''} ${names.get(row.apprenticeId) ?? ''}`.toLocaleLowerCase('en-GB').includes(query)
+  const rows = records.map(row => ({ ...row, status: milestoneStatus(row, today), apprenticeName: names.get(row.apprenticeId) ?? null }))
+    .filter(row => !badRange && `${row.title} ${row.description ?? ''} ${row.apprenticeName ?? ''}`.toLocaleLowerCase('en-GB').includes(query)
       && (!filters.apprentice || row.apprenticeId === filters.apprentice) && (!filters.category || row.category === filters.category)
       && (!filters.status || row.status === filters.status) && (!filters.from || Boolean(row.dueOn && row.dueOn >= filters.from))
       && (!filters.to || Boolean(row.dueOn && row.dueOn <= filters.to)))
@@ -77,21 +93,21 @@ export function MilestoneWorkspace({ records, today, apprentices, onEdit }: {
         <button type="button" className="secondary-button" onClick={() => setFilters(clear)}>Clear filters</button>
       </div>
       {badRange && <p className="field-error" role="alert">The end date must be on or after the start date.</p>}
-      <div className="admin-actions" role="group" aria-label="Milestone view">
+      <div className="admin-actions" ref={viewControls} role="group" aria-label="Milestone view">
         <button type="button" className="secondary-button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List view</button>
         <button type="button" className="secondary-button" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>Calendar view</button>
       </div>
-      {view === 'calendar' ? <MilestoneCalendar records={rows} today={today} onDetails={setSelectedId} />
-        : <RecordTable label="Milestones" rows={rows} columns={[
-          { title: 'Milestone', sort: sortBy('title'), cell: row => <button type="button" className="text-link" onClick={() => setSelectedId(row.id)}>{row.title}</button> },
-          ...(apprentices ? [{ title: 'Apprentice', cell: (row: MilestoneDetails) => names.get(row.apprenticeId) }] : []),
+      {view === 'calendar' ? <MilestoneCalendar records={rows} today={today} onDetails={openDetails} />
+        : <RecordTable<(typeof rows)[number]> label="Milestones" rows={rows} columns={[
+          { title: 'Milestone', sort: sortBy('title'), cell: row => <button type="button" className="text-link" onClick={event => openDetails(row.id, event.currentTarget)}>{row.title}</button> },
+          ...(apprentices ? [{ title: 'Apprentice', sort: sortBy('apprenticeName'), cell: (row: (typeof rows)[number]) => row.apprenticeName ?? '—' }] : []),
           { title: 'Category', sort: sortBy('category'), cell: row => row.category },
           { title: 'Due date', sort: sortBy('dueOn'), cell: row => displayDay(row.dueOn) },
           { title: 'Status', sort: sortBy('status'), cell: row => <MilestoneStatus status={row.status} /> },
-          { title: 'Completed on', cell: row => displayDay(row.completedOn) },
+          { title: 'Completed on', sort: sortBy('completedOn'), cell: row => displayDay(row.completedOn) },
         ]} empty="No milestones match these filters." />}
     </Panel>
-    {selected && <Panel title={selected.title}>
+    {selected && <Panel title={selected.title} headingRef={detailsHeading}>
       {selected.description && <p>{selected.description}</p>}
       <dl className="profile-details">
         <div><dt>Category</dt><dd>{selected.category}</dd></div>
@@ -107,12 +123,12 @@ export function MilestoneWorkspace({ records, today, apprentices, onEdit }: {
           <button className="secondary-button" type="button" onClick={() => onEdit(selected)}>Edit milestone</button>
           {!selected.completedOn && <button className="secondary-button" type="button" onClick={() => onEdit(selected, true)}>Mark milestone complete</button>}
         </>}
-        <button className="secondary-button" type="button" onClick={() => setSelectedId(undefined)}>Close milestone details</button>
+        <button className="secondary-button" type="button" onClick={closeDetails}>Close milestone details</button>
       </div>
     </Panel>}
     <Panel title="Upcoming deadline agenda">
       {agenda.length ? <ul className="record-list">{agenda.map(row => <li className="record-row" key={row.id}>
-        <div className="record-copy"><button className="text-link" type="button" onClick={() => setSelectedId(row.id)}>{row.title}</button>
+        <div className="record-copy"><button className="text-link" type="button" onClick={event => openDetails(row.id, event.currentTarget)}>{row.title}</button>
           <p>{displayDay(row.dueOn)} · {row.category}</p></div>
         <MilestoneStatus status={row.status} />
       </li>)}</ul> : <p className="empty-copy">No upcoming deadlines match these filters.</p>}

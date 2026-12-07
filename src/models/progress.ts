@@ -27,6 +27,9 @@ export interface Certification {
   name: string
   provider: string
   status: 'achieved' | 'in-progress' | 'planned'
+  targetOn?: string | null
+  achievedOn?: string | null
+  expiresOn?: string | null
 }
 
 export interface Skill {

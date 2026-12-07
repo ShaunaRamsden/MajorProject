@@ -1,3 +1,4 @@
+import { ChartBar } from './ChartBar'
 import type { AcademicRecord } from '../models/progress'
 import { formatDate, formatMonth } from '../utils/dates'
 import { hasDatedMark } from '../utils/progress'
@@ -20,11 +21,7 @@ export function AcademicChart({ records }: { records: readonly AcademicRecord[] 
         {recent.map((record) => (
           <li key={record.id} className="chart-column">
             <span className="sr-only">{record.assessment}, {record.module}, {formatDate(record.markedOn)}: {record.mark}%</span>
-            <div className="chart-track" aria-hidden="true">
-              <div className="chart-bar" style={{ height: `${record.mark}%` }}>
-                <span>{record.mark}%</span>
-              </div>
-            </div>
+            <ChartBar percentage={record.mark} label={`${record.mark}%`} />
             <span className="chart-month" aria-hidden="true">{formatMonth(record.markedOn)}</span>
           </li>
         ))}

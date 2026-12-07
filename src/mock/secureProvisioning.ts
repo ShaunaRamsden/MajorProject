@@ -1,3 +1,5 @@
+import type { CertificationDetails, CertificationProvisioning } from '../services/certificationAdministration'
+import { validateCertification } from '../utils/certifications'
 import type { MilestoneDetails, MilestoneProvisioning, MilestoneWriteResult } from '../services/milestoneAdministration'
 import { validateMilestone } from '../utils/milestoneForm'
 import { ukToday } from '../utils/dates'
@@ -16,11 +18,12 @@ type LocalState = {
   directory: ManagerDirectorySnapshot
   records: StoredAssessment[]
   milestones: { detail: MilestoneDetails; access: Access }[]
+  certifications: { detail: CertificationDetails; access: Access }[]
   receipts: Record<string, { caller: string; fingerprint: string; result: Result }>
 }
 
 export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, owners: Record<string, string>) {
-  let state: LocalState = { directory: structuredClone(initial), records: [], milestones: [], receipts: {} }
+  let state: LocalState = { directory: structuredClone(initial), records: [], milestones: [], certifications: [], receipts: {} }
   let queue = Promise.resolve<unknown>(undefined)
   let nextFailure: 'owner' | 'share' | undefined
   let conflict = false
@@ -80,7 +83,7 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
       const row = draft.directory.apprentices.find(({ id }) => id === command.apprenticeId)!
       const owner = owners[row.id]
       if (!owner) throw new Rejected('conflict')
-      for (const record of [...draft.records, ...draft.milestones].filter(({ detail }) => detail.apprenticeId === row.id)) {
+      for (const record of [...draft.records, ...draft.milestones, ...draft.certifications].filter(({ detail }) => detail.apprenticeId === row.id)) {
         record.access.managedManagerId = command.managerId
         verifyAccess(record, owner, command.managerId)
       }
@@ -89,6 +92,15 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
       row.revision = crypto.randomUUID()
       return { kind: 'verified' as const, requestId: command.requestId, apprenticeId: row.id, managerId: command.managerId }
     })
+  }
+
+  function assignedOwner(draft: LocalState, apprenticeId: string, expectedRevision: string) {
+    const row = draft.directory.apprentices.find(item => item.id === apprenticeId)
+    const manager = draft.directory.managers.find(item => item.id === row?.managerIds[0] && item.eligible)
+    const owner = owners[apprenticeId]
+    if (!row?.active || row.state !== 'assigned' || row.revision !== expectedRevision ||
+        row.managerIds.length !== 1 || !owner || !manager || manager.id === owner) throw new Rejected('conflict')
+    return { row, manager, owner }
   }
 
   function services(caller: string, administrator: boolean) {
@@ -157,11 +169,7 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
             row.detail = { ...row.detail, ...fields, revision: crypto.randomUUID() }
             return { kind: 'verified' as const, id: row.detail.id, requestId: command.requestId }
           }
-          const row = draft.directory.apprentices.find(item => item.id === command.apprenticeId)
-          const manager = draft.directory.managers.find(item => item.id === row?.managerIds[0] && item.eligible)
-          const owner = owners[command.apprenticeId]
-          if (!row?.active || row.state !== 'assigned' || row.revision !== command.expectedRevision ||
-              row.managerIds.length !== 1 || !owner || !manager || manager.id === owner) throw new Rejected('conflict')
+          const { row, manager, owner } = assignedOwner(draft, command.apprenticeId, command.expectedRevision)
           const id = crypto.randomUUID()
           const created = { detail: { ...fields, id, apprenticeId: row.id, active: true, revision: crypto.randomUUID() },
             access: { ownerId: owner, managedManagerId: manager.id, unrelatedReaders: [] } }
@@ -171,7 +179,38 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
         })
       },
     }
-    return { managers, provisioning, milestones }
+    const certifications: CertificationProvisioning = {
+      candidates: provisioning.candidates,
+      save: command => {
+        const key = command.kind === 'create' ? command.apprenticeId : command.id
+        const { values } = validateCertification(command.values, ukToday())
+        const fingerprint = JSON.stringify(['certification', command.kind, key, command.expectedRevision, values])
+        return execute(caller, administrator, command.requestId, fingerprint, draft => {
+          const existing = command.kind === 'update' ? draft.certifications.find(item => item.detail.id === command.id) : undefined
+          const { errors } = validateCertification(values, ukToday(), existing?.detail)
+          if (Object.keys(errors).length) throw new Rejected('conflict')
+          const detail = { ...values, targetOn: values.targetOn || null, achievedOn: values.achievedOn || null,
+            expiresOn: values.expiresOn || null, revision: crypto.randomUUID() }
+          if (command.kind === 'update') {
+            if (!existing?.detail.active || existing.detail.revision !== command.expectedRevision) throw new Rejected('conflict')
+            const assignment = draft.directory.apprentices.find(row => row.id === existing.detail.apprenticeId)
+            const owner = owners[existing.detail.apprenticeId]
+            if (!assignment || !owner || existing.access.ownerId !== owner) throw new Rejected('conflict')
+            existing.detail = { ...existing.detail, ...detail }
+            verifyAccess(existing, owner, assignment.managerIds[0] ?? null)
+            return { kind: 'verified' as const, id: existing.detail.id, requestId: command.requestId }
+          }
+          const { row, manager, owner } = assignedOwner(draft, command.apprenticeId, command.expectedRevision)
+          const id = crypto.randomUUID()
+          const created = { detail: { ...detail, id, apprenticeId: row.id, active: true },
+            access: { ownerId: owner, managedManagerId: manager.id, unrelatedReaders: [] } }
+          draft.certifications.push(created)
+          verifyAccess(created, owner, manager.id)
+          return { kind: 'verified' as const, id, requestId: command.requestId }
+        })
+      },
+    }
+    return { managers, provisioning, milestones, certifications }
   }
 
   return {

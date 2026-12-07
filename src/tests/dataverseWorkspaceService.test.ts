@@ -86,6 +86,19 @@ describe('Dataverse workspace service', () => {
     })
   })
 
+  it('requires both administrator capability and the native certification read privilege for the directory', async () => {
+    const privileges = [{ PrivilegeName: 'prvReadshaunar_CertificationRecord', Depth: 'Basic' }]
+    vi.mocked(RetrieveUserPrivilegesService.RetrieveUserPrivileges)
+      .mockResolvedValue({ success: true, data: { RolePrivileges: privileges } })
+    await expect(dataverseWorkspaceService.getWorkspace()).resolves.toMatchObject({ kind: 'ready', certifications: undefined })
+    privileges.push(...['Write', 'Share', 'Assign'].map(
+      operation => ({ PrivilegeName: `prv${operation}shaunar_Apprentice`, Depth: 'Global' }),
+    ))
+    await expect(dataverseWorkspaceService.getWorkspace()).resolves.toMatchObject({
+      kind: 'ready', certifications: { list: expect.any(Function) },
+    })
+  })
+
   it('reports a retryable privilege lookup failure before granting access', async () => {
     vi.mocked(RetrieveUserPrivilegesService.RetrieveUserPrivileges).mockRejectedValue(new Error('lookup failed'))
     await expect(dataverseWorkspaceService.getWorkspace()).rejects.toThrow('lookup failed')
