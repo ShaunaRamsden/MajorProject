@@ -100,7 +100,7 @@ CheckCertification(row =>
 }, false, originalCertification);
 CheckCertification(_ => { }, false, originalCertification, CertificationInput.Planned);
 
-foreach (var plugin in new IPlugin[] { new ProvisioningPlugin(), new AcademicWriteGuard(), new MilestoneWriteGuard(), new ProvisioningStateGuard(), new CertificationWriteGuard() })
+foreach (var plugin in new IPlugin[] { new ProvisioningPlugin(), new AcademicWriteGuard(), new MilestoneWriteGuard(), new ProvisioningStateGuard(), new CertificationWriteGuard(), new SkillWriteGuard(), new ReviewProvisioningStep(), new ReviewWriteGuard() })
 {
     var context = DispatchProxy.Create<IPluginExecutionContext, FakeContext>();
     try
@@ -119,7 +119,10 @@ VerifyCertificationGuard("Update", ProvisioningPlugin.UpdateCertification,
 VerifyCertificationGuard("Update", ProvisioningPlugin.UpdateCertification,
     new Entity(CertificationInput.Table) { ["shaunar_provider"] = "Different provider" }, nativeRecord, true);
 
-void VerifyCertificationGuard(string message, string parent, Entity target, Entity? before, bool accepted)
+void VerifyCertificationGuard(string message, string parent, Entity target, Entity? before, bool accepted) =>
+    VerifyGuard(new CertificationWriteGuard(), message, parent, target, before, accepted);
+
+void VerifyGuard(IPlugin plugin, string message, string parent, Entity target, Entity? before, bool accepted)
 {
     var context = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
     var parentContext = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
@@ -132,9 +135,117 @@ void VerifyCertificationGuard(string message, string parent, Entity target, Enti
     ((GuardContext)parentContext).Caller = user;
     ((GuardContext)parentContext).Message = parent;
     var valid = true;
-    try { new CertificationWriteGuard().Execute(new ContextOnlyProvider(context)); }
+    try { plugin.Execute(new ContextOnlyProvider(context)); }
     catch (InvalidPluginExecutionException) { valid = false; }
-    if (valid != accepted) throw new Exception("Unexpected certification guard outcome.");
+    if (valid != accepted) throw new Exception("Unexpected write guard outcome.");
+    passed++;
+}
+
+var catalogueSkill = new Entity(SkillInput.Catalogue)
+{
+    [SkillInput.Name] = "Example skill", [SkillInput.Reference] = "DEMO-S01",
+    [SkillInput.Kind] = new OptionSetValue(587780000),
+};
+var skillGuard = new SkillWriteGuard();
+VerifyGuard(skillGuard, "Create", ProvisioningPlugin.CreateSkill, catalogueSkill, null, true);
+VerifyGuard(skillGuard, "Create", ProvisioningPlugin.AssignSkill, catalogueSkill, null, false);
+VerifyGuard(skillGuard, "Update", ProvisioningPlugin.UpdateSkill,
+    new Entity(SkillInput.Catalogue) { [SkillInput.Name] = "Updated skill" }, catalogueSkill, true);
+VerifyGuard(skillGuard, "Update", ProvisioningPlugin.UpdateSkill,
+    new Entity(SkillInput.Catalogue) { [SkillInput.Reference] = "CHANGED" }, catalogueSkill, false);
+VerifyGuard(skillGuard, "Update", ProvisioningPlugin.UpdateSkill,
+    new Entity(SkillInput.Catalogue) { [SkillInput.Kind] = new OptionSetValue(0) }, catalogueSkill, false);
+var skillDay = MilestoneInput.UkToday();
+var apprenticeshipSkill = new Entity(SkillInput.Assignment)
+{
+    [SkillInput.Skill] = new EntityReference(SkillInput.Catalogue, Guid.NewGuid()),
+    ["shaunar_apprentice"] = new EntityReference("shaunar_apprentice", Guid.NewGuid()),
+    ["ownerid"] = new EntityReference("systemuser", Guid.NewGuid()),
+    [SkillInput.Label] = "Example skill", [SkillInput.Stage] = new OptionSetValue(587780001),
+    [SkillInput.StageUpdatedOn] = skillDay,
+};
+VerifyGuard(skillGuard, "Create", ProvisioningPlugin.AssignSkill, apprenticeshipSkill, null, true);
+var stageChange = new Entity(SkillInput.Assignment)
+{
+    [SkillInput.Stage] = new OptionSetValue(587780002), [SkillInput.StageUpdatedOn] = skillDay,
+};
+VerifyGuard(skillGuard, "Update", ProvisioningPlugin.UpdateApprenticeSkill, stageChange, apprenticeshipSkill, true);
+stageChange[SkillInput.StageUpdatedOn] = skillDay.AddDays(-1);
+VerifyGuard(skillGuard, "Update", ProvisioningPlugin.UpdateApprenticeSkill, stageChange, apprenticeshipSkill, false);
+stageChange[SkillInput.StageUpdatedOn] = skillDay;
+stageChange[SkillInput.Skill] = new EntityReference(SkillInput.Catalogue, Guid.NewGuid());
+VerifyGuard(skillGuard, "Update", ProvisioningPlugin.UpdateApprenticeSkill, stageChange, apprenticeshipSkill, false);
+apprenticeshipSkill[SkillInput.StageUpdatedOn] = skillDay.AddDays(-1);
+if (SkillInput.UpdatedOn(apprenticeshipSkill, apprenticeshipSkill, skillDay) != skillDay.AddDays(-1))
+    throw new Exception("An unchanged evidence stage overwrote the previous day.");
+passed++;
+
+var reviewer = Guid.NewGuid();
+var nextManager = Guid.NewGuid();
+var learner = Guid.NewGuid();
+if (!ReviewInput.CanManage(false, true, reviewer, reviewer, learner, ReviewInput.ScheduleAction) ||
+    ReviewInput.CanManage(false, true, reviewer, nextManager, learner, ReviewInput.CompleteAction) ||
+    ReviewInput.CanManage(false, true, reviewer, reviewer, learner, ReviewInput.EditAction) ||
+    ReviewInput.CanManage(false, false, reviewer, reviewer, learner, ReviewInput.ScheduleAction) ||
+    ReviewInput.CanManage(true, false, learner, reviewer, learner, ReviewInput.EditAction))
+    throw new Exception("Unexpected review authorisation.");
+passed += 5;
+if (!ReviewInput.AcceptsParameters(ReviewInput.RescheduleAction, new[] { "ReviewId", "ScheduledOn", "RequestId" }) ||
+    ReviewInput.AcceptsParameters(ReviewInput.RescheduleAction, new[] { "ReviewId", "ScheduledOn", "Reviewer" }) ||
+    ReviewInput.AcceptsParameters(ReviewInput.CompleteAction, new[] { "ReviewId", "CompletedOn", "ownerid" }) ||
+    !ReviewInput.AcceptsParameters(ReviewInput.ReadAssignmentAction, new[] { "ApprenticeId" }) ||
+    ReviewInput.AcceptsParameters(ReviewInput.ReadAssignmentAction, new[] { "ApprenticeId", "ManagerId" }))
+    throw new Exception("Unexpected review request field authorisation.");
+passed += 5;
+
+var dateOfReview = new DateTime(2028, 2, 29);
+var finishedReview = new Entity(ReviewInput.Table)
+{
+    [ReviewInput.Status] = new OptionSetValue(ReviewInput.CompleteChoice),
+    [ReviewInput.Completed] = dateOfReview, [ReviewInput.Outcome] = new OptionSetValue(587780000),
+    [ReviewInput.Next] = dateOfReview.AddDays(1),
+};
+ReviewInput.ValidateCompletion(finishedReview, dateOfReview);
+passed++;
+finishedReview[ReviewInput.Next] = dateOfReview;
+try
+{
+    ReviewInput.ValidateCompletion(finishedReview, dateOfReview);
+    throw new Exception("A same-day proposed next review was accepted.");
+}
+catch (InvalidPluginExecutionException) { passed++; }
+
+var executor = Guid.NewGuid();
+var datedReview = new Entity(ReviewInput.Table) { [ReviewInput.Scheduled] = dateOfReview };
+VerifyDelegatedReview(ReviewInput.RescheduleAction, datedReview, executor, executor, true);
+VerifyDelegatedReview(ReviewInput.RescheduleAction, datedReview, reviewer, executor, false);
+VerifyDelegatedReview(ReviewInput.RescheduleAction, datedReview, executor, Guid.NewGuid(), false);
+datedReview[ReviewInput.Reviewer] = "A reviewer cannot be provided for rescheduling";
+VerifyDelegatedReview(ReviewInput.RescheduleAction, datedReview, executor, executor, false);
+datedReview.Attributes.Remove(ReviewInput.Reviewer);
+datedReview["shaunar_apprentice"] = new EntityReference("shaunar_apprentice", Guid.NewGuid());
+VerifyDelegatedReview(ReviewInput.RescheduleAction, datedReview, executor, executor, false);
+
+void VerifyDelegatedReview(string operation, Entity target, Guid childUser, Guid parentUser, bool accepted)
+{
+    var parent = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+    var parentData = (GuardContext)parent;
+    parentData.Step = 40;
+    parentData.Message = operation;
+    parentData.Caller = reviewer;
+    parentData.ExecutingUser = parentUser;
+    var child = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+    var childData = (GuardContext)child;
+    childData.Message = "Update";
+    childData.Parent = parent;
+    childData.Caller = reviewer;
+    childData.ExecutingUser = childUser;
+    childData.Input["Target"] = target;
+    childData.Images["Before"] = new Entity(ReviewInput.Table) { [ReviewInput.Status] = new OptionSetValue(ReviewInput.ScheduledChoice) };
+    var valid = true;
+    try { new ReviewWriteGuard("", executor.ToString()).Execute(new ContextOnlyProvider(child)); }
+    catch (InvalidPluginExecutionException) { valid = false; }
+    if (valid != accepted) throw new Exception("Unexpected delegated review guard outcome.");
     passed++;
 }
 
@@ -153,6 +264,8 @@ public class FakeContext : DispatchProxy
 }
 public class GuardContext : DispatchProxy
 {
+    public int Step { get; set; } = 20;
+    public Guid? ExecutingUser { get; set; }
     public Guid Caller { get; set; }
     public string Message { get; set; } = "";
     public IPluginExecutionContext? Parent { get; set; }
@@ -161,10 +274,11 @@ public class GuardContext : DispatchProxy
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
     {
         "get_Mode" => 0,
-        "get_Stage" => 20,
+        "get_Stage" => Step,
         "get_IsInTransaction" => true,
         "get_ParentContext" => Parent,
-        "get_UserId" or "get_InitiatingUserId" => Caller,
+        "get_UserId" => ExecutingUser ?? Caller,
+        "get_InitiatingUserId" => Caller,
         "get_MessageName" => Message,
         "get_InputParameters" => Input,
         "get_PreEntityImages" => Images,

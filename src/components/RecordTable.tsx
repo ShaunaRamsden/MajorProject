@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 interface Column<RecordType> {
   title: string
+  key?: string
   cell: (record: RecordType) => ReactNode
   sort?: { direction?: 'ascending' | 'descending'; onClick: () => void }
 }
@@ -22,9 +23,9 @@ export function RecordTable<RecordType extends { id: string }>({
       <table>
         <caption className="sr-only">{label}</caption>
         <thead>
-          <tr>{columns.map(({ title, sort }) => {
+          <tr>{columns.map(({ title, key, sort }) => {
             const Icon = sort?.direction === 'ascending' ? ArrowUp : sort?.direction === 'descending' ? ArrowDown : ArrowUpDown
-            return <th scope="col" key={title} aria-sort={sort?.direction}>{sort
+            return <th scope="col" key={key ?? title} aria-sort={sort?.direction}>{sort
               ? <button className="sort-button" type="button" onClick={sort.onClick}>{title}<Icon size={14} aria-hidden="true" /></button>
               : title}</th>
           })}</tr>
@@ -33,8 +34,8 @@ export function RecordTable<RecordType extends { id: string }>({
           {rows.map((row) => (
             <tr key={row.id}>
               {columns.map((column, index) => index === 0
-                ? <th scope="row" key={column.title}>{column.cell(row)}</th>
-                : <td key={column.title}>{column.cell(row)}</td>)}
+                ? <th scope="row" key={column.key ?? column.title}>{column.cell(row)}</th>
+                : <td key={column.key ?? column.title}>{column.cell(row)}</td>)}
             </tr>
           ))}
         </tbody>

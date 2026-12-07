@@ -90,7 +90,7 @@ export function Dashboard({ progress, today, firstName }: { progress: Apprentice
                 <li className="record-row" key={item.id}>
                   <span className="row-icon"><CalendarRange size={17} aria-hidden="true" /></span>
                   <div className="record-copy"><strong>{item.title}</strong><p>With {item.reviewer}</p></div>
-                  <time className="row-date" dateTime={item.scheduledOn}>{formatDate(item.scheduledOn)}</time>
+                  {item.scheduledOn && <time className="row-date" dateTime={item.scheduledOn}>{formatDate(item.scheduledOn)}</time>}
                 </li>
               ))}
             </ul>

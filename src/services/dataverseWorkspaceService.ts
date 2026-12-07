@@ -1,3 +1,6 @@
+import { createReviewReader } from './dataverseReviews'
+import { readAssignedSkills } from './dataverseSkillRecords'
+import { dataverseSkillsAdministration } from './dataverseSkillsAdministration'
 import { dataverseCertificationAdministration } from './dataverseCertificationAdministration'
 import { dataverseMilestoneAdministration } from './dataverseMilestoneAdministration'
 import { loadAccountPhoto } from './accountPhoto'
@@ -10,7 +13,7 @@ import { readCohort } from './dataverseCohort'
 import { createApprenticeAdministration } from './dataverseApprenticeAdministration'
 import { dataverseManagerAdministration } from './dataverseManagerAdministration'
 import { readManagerProgress } from './dataverseManagerProgress'
-import { readPersonalProgress } from './dataverseProgressService'
+import { readPersonalProgress, readProgress } from './dataverseProgressService'
 import { denied, guid, listDataverseRows, text } from './dataverseReads'
 import type { WorkspaceService } from './workspaceService'
 
@@ -36,6 +39,8 @@ async function checkAdministration(userId: string) {
     canAdminister: ['Write', 'Share', 'Assign'].every((operation) => globalPrivileges.has(`prv${operation}shaunar_Apprentice`)),
     canReadAcademic: effectivePrivileges.has('prvReadshaunar_AcademicAssessmentRecord'),
     canEditAcademic: globalPrivileges.has('prvWriteshaunar_AcademicAssessmentRecord'),
+    canReadReviews: effectivePrivileges.has('prvReadshaunar_ApprenticeReview'),
+    canReadSkills: ['prvReadshaunar_Skill', 'prvReadshaunar_ApprenticeSkill'].every(name => effectivePrivileges.has(name)),
     canReadCertifications: effectivePrivileges.has('prvReadshaunar_CertificationRecord'),
     canReadMilestones: effectivePrivileges.has('prvReadshaunar_ApprenticeMilestone'),
     canOnboard: ['prvCreateshaunar_Apprentice', 'prvAppendshaunar_Apprentice', 'prvReadUser', 'prvAppendToUser']
@@ -65,7 +70,7 @@ export const dataverseWorkspaceService: WorkspaceService = {
       const userId = guid(caller.data?.UserId)
       if (user.systemUserId && guid(user.systemUserId) !== userId) return { kind: 'denied' }
 
-      const [profiles, { canAdminister, canOnboard, canReadAcademic, canEditAcademic, canReadMilestones, canReadCertifications }] = await Promise.all([
+      const [profiles, { canAdminister, canOnboard, canReadAcademic, canEditAcademic, canReadMilestones, canReadCertifications, canReadSkills, canReadReviews }] = await Promise.all([
         readProfiles(),
         checkAdministration(userId),
       ])
@@ -73,6 +78,11 @@ export const dataverseWorkspaceService: WorkspaceService = {
       if (personalProfiles.length > 1) throw new Error('Multiple Dataverse profiles match the signed-in user.')
       const otherProfiles = profiles.filter((profile) => profile.userId !== userId)
       const loadManagerProfiles = async () => (await readProfiles()).filter((profile) => profile.userId !== userId)
+      const managerProgress = async (id: string) => {
+        const currentProfiles = await loadManagerProfiles()
+        return readManagerProgress(id, new Set(currentProfiles.map(profile => profile.id)), userId)
+      }
+      const adminApprentices = canAdminister ? createApprenticeAdministration(canOnboard) : undefined
       if (!canAdminister && !personalProfiles.length && !otherProfiles.length) return { kind: 'denied' }
 
       const photoAccountId = user.objectId
@@ -85,13 +95,18 @@ export const dataverseWorkspaceService: WorkspaceService = {
         },
         personal: personalProfiles.length ? { getCurrentProgress: () => readPersonalProgress(userId) } : undefined,
         manager: otherProfiles.length ? async () => readCohort(await loadManagerProfiles(), false) : undefined,
-        managerProfile: otherProfiles.length ? async (id) => {
-          const currentProfiles = await loadManagerProfiles()
-          return readManagerProgress(id, new Set(currentProfiles.map((profile) => profile.id)), userId)
+        managerSkills: otherProfiles.length && canReadSkills ? async () => {
+          const apprentices = await loadManagerProfiles()
+          return { apprentices, ...await readAssignedSkills(apprentices.map(row => row.id)) }
         } : undefined,
+        managerProfile: otherProfiles.length ? managerProgress : undefined,
+        managerReviews: otherProfiles.length && canReadReviews ? createReviewReader(loadManagerProfiles, managerProgress, false) : undefined,
+        adminReviews: adminApprentices && canReadReviews ? createReviewReader(readProfiles,
+          async id => readProgress(await adminApprentices.getProfile(id)), true) : undefined,
         administrator: canAdminister ? async () => readCohort(await readProfiles(), true) : undefined,
-        apprentices: canAdminister ? createApprenticeAdministration(canOnboard) : undefined,
+        apprentices: adminApprentices,
         managers: canAdminister ? dataverseManagerAdministration : undefined,
+        skills: canAdminister && canReadSkills ? dataverseSkillsAdministration : undefined,
         certifications: canAdminister && canReadCertifications ? dataverseCertificationAdministration : undefined,
         milestones: canAdminister && canReadMilestones ? dataverseMilestoneAdministration : undefined,
         academic: canAdminister && canReadAcademic ? createAcademicAdministration(canEditAcademic) : undefined,

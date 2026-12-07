@@ -31,11 +31,12 @@ function displayAverage(average: number | null) {
   return average === null ? '—' : `${average}%`
 }
 
-export function Workspace({ identity, load, administration = false, managerDrilldown = false }: {
+export function Workspace({ identity, load, administration = false, managerDrilldown = false, managerSkills = false }: {
   identity: SignedInProfile
   load: OverviewLoader
   administration?: boolean
   managerDrilldown?: boolean
+  managerSkills?: boolean
 }) {
   const [result, setResult] = useState<CohortOverview | 'loading' | 'error' | 'denied'>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -98,7 +99,8 @@ export function Workspace({ identity, load, administration = false, managerDrill
           { title: 'Overdue', cell: (row) => row.overdue },
           { title: 'Completed milestones', cell: (row) => row.completedMilestones ?? '—' },
           { title: 'Certifications achieved', cell: (row) => `${row.achieved} / ${row.certifications}` },
-          { title: 'Skills evidenced', cell: (row) => `${row.evidenced} / ${row.skills}` },
+          { title: 'Skills evidenced', cell: (row) => managerDrilldown ? <Link className="text-link" to={`/manager/apprentices/${row.id}/skills`}
+            aria-label={`${row.name} skills, ${row.evidenced} of ${row.skills} evidenced`}>{row.evidenced} / {row.skills}</Link> : `${row.evidenced} / ${row.skills}` },
           ...(administration ? [{
             title: 'Manager',
             cell: (row: CohortOverview['apprentices'][number]) =>
@@ -106,6 +108,16 @@ export function Workspace({ identity, load, administration = false, managerDrill
           }] : []),
         ]} empty={term ? 'No apprentices match your search.' : 'No apprentice profiles are available.'} />
       </Panel>
+      {managerSkills && <Panel title="Skills evidence progress" link={{ to: '/manager/skills', label: 'View cohort evidence matrix' }}>
+        <RecordTable label="Skills evidence progress" rows={visibleApprentices} columns={[
+          { title: 'Apprentice', cell: row => <Link className="text-link" to={`/manager/apprentices/${row.id}/skills`}>{row.name} skills</Link> },
+          { title: 'Assigned', cell: row => row.skills },
+          { title: 'Evidenced', cell: row => row.evidenced },
+          { title: 'Developing', cell: row => row.skillCoverage?.developing ?? '—' },
+          { title: 'Not yet evidenced', cell: row => row.skills - row.evidenced },
+          { title: 'Coverage', cell: row => displayAverage(row.skillCoverage?.rate ?? null) },
+        ]} empty={term ? 'No apprentices match your search.' : 'No apprentice profiles are available.'} />
+      </Panel>}
       {managerDrilldown && <Panel title="Certification progress by apprentice">
         <RecordTable label="Certification progress by apprentice" rows={visibleApprentices} columns={[
           { title: 'Apprentice', cell: row => <Link className="text-link" to={`/manager/apprentices/${row.id}/certifications`}>{row.name} certifications</Link> },

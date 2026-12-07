@@ -10,6 +10,11 @@ interface SharedUser {
 }
 
 export async function readManagerAssignments(apprenticeIds: string[]) {
+  const assignments = await readManagerIdentities(apprenticeIds)
+  return new Map([...assignments].map(([id, managers]) => [id, managers.map(manager => manager.name)]))
+}
+
+export async function readManagerIdentities(apprenticeIds: string[]) {
   const sharesByApprentice = new Map<string, string[]>()
   for (let offset = 0; offset < apprenticeIds.length; offset += 6) {
     await Promise.all(apprenticeIds.slice(offset, offset + 6).map(async (id) => {
@@ -38,6 +43,9 @@ export async function readManagerAssignments(apprenticeIds: string[]) {
     }
   }
   return new Map([...sharesByApprentice].map(([id, users]) => [
-    id, users.flatMap((user) => managers.get(user) ?? []).sort((a, b) => a.localeCompare(b, 'en-GB')),
+    id, users.flatMap(user => {
+      const name = managers.get(user)
+      return name ? [{ id: user, name }] : []
+    }).sort((a, b) => a.name.localeCompare(b.name, 'en-GB')),
   ]))
 }

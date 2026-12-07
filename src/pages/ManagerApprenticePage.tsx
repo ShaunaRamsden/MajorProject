@@ -1,3 +1,4 @@
+import { SkillsWorkspace } from '../components/SkillsWorkspace'
 import { CertificationWorkspace } from '../components/CertificationWorkspace'
 import { MilestoneWorkspace } from '../components/MilestoneWorkspace'
 import { ukToday } from '../utils/dates'
@@ -9,9 +10,10 @@ import { useApprenticeRead } from '../hooks/useApprenticeRead'
 import type { ApprenticeProgress } from '../models/progress'
 import { WorkspaceMessage } from './Workspace'
 
-export function ManagerApprenticePage({ read, certificationsOnly = false }: {
+export function ManagerApprenticePage({ read, view, reviewsAvailable }: {
   read: (id: string) => Promise<ApprenticeProgress>
-  certificationsOnly?: boolean
+  view?: 'certifications' | 'skills'
+  reviewsAvailable?: boolean
 }) {
   const { id = '' } = useParams()
   const load = useCallback(() => read(id), [id, read])
@@ -20,16 +22,21 @@ export function ManagerApprenticePage({ read, certificationsOnly = false }: {
   const progress = state.data
   const today = ukToday()
   const profilePath = `/manager/apprentices/${id}`
-  if (certificationsOnly) return <div className="page-stack">
+  if (view) return <div className="page-stack">
     <div className="admin-actions"><Link className="text-link" to={profilePath}>Back to apprentice overview</Link></div>
-    <PageHeading title={`${progress.apprentice.fullName} · Certifications`} description={progress.apprentice.programme} />
-    <CertificationWorkspace records={progress.certifications} today={today} />
+    <PageHeading title={`${progress.apprentice.fullName} · ${view === 'certifications' ? 'Certifications' : 'Skills & KSBs'}`} description={progress.apprentice.programme} />
+    {view === 'certifications' ? <CertificationWorkspace records={progress.certifications} today={today} />
+      : <SkillsWorkspace skills={progress.skills} assignments={progress.apprenticeSkills} />}
   </div>
   return (
     <div className="page-stack">
       <div className="admin-actions"><Link className="text-link" to="/manager">Back to manager dashboard</Link></div>
       <PageHeading title={progress.apprentice.fullName} description={progress.apprentice.programme} />
-      <div className="admin-actions"><Link className="text-link" to={`${profilePath}/certifications`}>View certifications</Link></div>
+      <div className="admin-actions">
+        <Link className="text-link" to={`${profilePath}/certifications`}>View certifications</Link>
+        <Link className="text-link" to={`${profilePath}/skills`}>View skills</Link>
+        {reviewsAvailable && <Link className="text-link" to={`${profilePath}/reviews`}>View progress reviews</Link>}
+      </div>
       <ApprenticeProgressOverview progress={progress} includeAcademicRecords />
       <MilestoneWorkspace records={progress.milestones} today={today} />
     </div>

@@ -31,7 +31,7 @@ export function ApprenticeProgressOverview({ progress, includeAcademicRecords = 
         <RecordTable label="Progress reviews" rows={progress.reviews} columns={[
           { title: 'Review', cell: (row) => row.title },
           { title: 'Reviewer', cell: (row) => row.reviewer },
-          { title: 'Scheduled date', cell: (row) => <time dateTime={row.scheduledOn}>{formatDate(row.scheduledOn)}</time> },
+          { title: 'Scheduled date', cell: (row) => row.scheduledOn ? <time dateTime={row.scheduledOn}>{formatDate(row.scheduledOn)}</time> : 'Not recorded' },
           { title: 'Status', cell: (row) => row.status === 'complete' ? 'Complete' : 'Scheduled' },
         ]} empty="No progress reviews have been recorded." />
       </Panel>

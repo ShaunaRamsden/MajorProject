@@ -1,3 +1,5 @@
+import { reviewState } from './reviews'
+import { evidenceCoverage } from './skills'
 import type { AcademicRecord, ApprenticeProgress } from '../models/progress'
 import { milestoneSummary } from './milestones'
 export { milestoneStatus } from './milestones'
@@ -27,13 +29,16 @@ export function summariseProgress(progress: ApprenticeProgress, today: string) {
   return {
     ...academicSummary(progress.academicRecords),
     achieved: progress.certifications.filter((item) => item.status === 'achieved').length,
-    evidenced: progress.apprenticeSkills.filter((item) => item.stage === 'evidenced').length,
+    evidenced: evidenceCoverage(progress.apprenticeSkills).evidenced,
     due: milestones.dueSoon,
     overdue: milestones.overdue,
     openMilestones: open.sort((first, second) => (first.dueOn ?? '9999-12-31').localeCompare(second.dueOn ?? '9999-12-31')),
     upcomingReviews: progress.reviews
-      .filter((review) => review.status === 'scheduled' && review.scheduledOn >= today)
-      .sort((first, second) => first.scheduledOn.localeCompare(second.scheduledOn)),
+      .filter(review => {
+        const state = reviewState(review, today)
+        return state === 'Upcoming' || state === 'Due today'
+      })
+      .sort((first, second) => (first.scheduledOn ?? '').localeCompare(second.scheduledOn ?? '')),
   }
 }
 

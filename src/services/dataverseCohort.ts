@@ -1,7 +1,8 @@
 import { certificationMetricsColumns, mapCertificationDates } from './dataverseCertificationRecords'
 import { certificationSummary } from '../utils/certifications'
 import { readMark } from './dataverseAcademicRecords'
-import { Shaunar_apprenticeskillsshaunar_evidencestage as evidenceStages } from '../generated/models/Shaunar_apprenticeskillsModel'
+import { mapEvidenceStage } from './dataverseSkillRecords'
+import { evidenceCoverage } from '../utils/skills'
 import { Shaunar_academicassessmentrecordsService as Academic } from '../generated/services/Shaunar_academicassessmentrecordsService'
 import { Shaunar_apprenticemilestonesService as Milestones } from '../generated/services/Shaunar_apprenticemilestonesService'
 import { Shaunar_apprenticeskillsService as Skills } from '../generated/services/Shaunar_apprenticeskillsService'
@@ -9,7 +10,7 @@ import { Shaunar_certificationrecordsService as Certifications } from '../genera
 import { shiftDays, ukToday } from '../utils/dates'
 import { averageMark, milestoneStatus } from '../utils/progress'
 import { readManagerAssignments } from './dataverseManagerAssignments'
-import { choice, dateOnly, guid, listDataverseRows } from './dataverseReads'
+import { dateOnly, guid, listDataverseRows } from './dataverseReads'
 import type { CohortApprentice, CohortOverview } from './workspaceService'
 
 type Profile = Pick<CohortApprentice, 'id' | 'name' | 'programme'>
@@ -19,7 +20,7 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
   const windowEnd = shiftDays(today, 14)
   const apprentices = profiles.map((profile) => ({
     ...profile, average: null as number | null, upcoming: 0, overdue: 0, completedMilestones: 0,
-    certificates: [] as ReturnType<typeof mapCertificationDates>[], evidenced: 0, skills: 0, marks: [] as { mark: number }[],
+    certificates: [] as ReturnType<typeof mapCertificationDates>[], skillStages: [] as { stage: ReturnType<typeof mapEvidenceStage> }[], marks: [] as { mark: number }[],
   }))
   const byId = new Map(apprentices.map((apprentice) => [apprentice.id, apprentice]))
   const parent = '_shaunar_apprentice_value'
@@ -59,8 +60,7 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
     }
     for (const row of skills) {
       const apprentice = requireApprentice(row[parent], scopedIds)
-      apprentice.skills++
-      if (choice(evidenceStages, row.shaunar_evidencestage) === 'Evidenced') apprentice.evidenced++
+      apprentice.skillStages.push({ stage: mapEvidenceStage(row.shaunar_evidencestage) })
     }
   }
 
@@ -72,10 +72,11 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
     assessments: marks.length,
     average: averageMark(marks),
     assignmentsUnavailable: includeAssignments && !assignments,
-    apprentices: apprentices.map(({ marks, certificates, ...row }) => {
+    apprentices: apprentices.map(({ marks, certificates, skillStages, ...row }) => {
       const summary = certificationSummary(certificates, today)
+      const coverage = evidenceCoverage(skillStages)
       return { ...row, average: averageMark(marks), managers: assignments?.get(row.id),
-        achieved: summary.achieved, certifications: summary.total, certificationSummary: summary }
+        achieved: summary.achieved, certifications: summary.total, certificationSummary: summary, skills: coverage.assigned, evidenced: coverage.evidenced, skillCoverage: coverage }
     }),
   }
 }

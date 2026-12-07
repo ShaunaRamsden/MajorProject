@@ -12,6 +12,7 @@ export const navigation = [
   { path: '/skills', title: 'Skills and KSBs', label: 'Skills & KSBs', icon: ListChecks, group: 'My progress' },
   { path: '/reviews', title: 'Progress Reviews', label: 'Progress reviews', icon: ClipboardList, group: 'My progress' },
   { path: '/manager', title: 'Manager Dashboard', label: 'Manager dashboard', icon: Users, group: 'Workspace' },
+  { path: '/manager/reviews', title: 'Apprentice reviews', label: 'Apprentice reviews', icon: ClipboardList, group: 'Workspace' },
   { path: '/analytics', title: 'Analytics and Reporting', label: 'Analytics & reporting', icon: ChartNoAxesCombined, group: 'Workspace' },
   { path: '/settings', title: 'Settings', label: 'Settings', icon: Settings, group: 'Workspace' },
   { path: '/admin', title: 'Administration overview', label: 'Overview', icon: Shield, group: 'Administration' },

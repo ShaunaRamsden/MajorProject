@@ -1,22 +1,16 @@
+import { readReviewRecords } from './dataverseReviews'
+import { readAssignedSkills } from './dataverseSkillRecords'
 import { readCertificationRecords } from './dataverseCertificationRecords'
 import { academicColumns, mapAcademicRecord } from './dataverseAcademicRecords'
 import { choice, dateOnly, denied, guid, listDataverseRows, number, text } from './dataverseReads'
 import { Shaunar_apprenticemilestonesshaunar_category as categories } from '../generated/models/Shaunar_apprenticemilestonesModel'
-import { Shaunar_skillsshaunar_skillkind as kinds } from '../generated/models/Shaunar_skillsModel'
-import { Shaunar_apprenticeskillsshaunar_evidencestage as stages } from '../generated/models/Shaunar_apprenticeskillsModel'
-import { Shaunar_apprenticereviewsshaunar_reviewstatus as reviews } from '../generated/models/Shaunar_apprenticereviewsModel'
 import { Shaunar_academicassessmentrecordsService as Academic } from '../generated/services/Shaunar_academicassessmentrecordsService'
 import { Shaunar_apprenticemilestonesService as Milestones } from '../generated/services/Shaunar_apprenticemilestonesService'
-import { Shaunar_apprenticereviewsService as Reviews } from '../generated/services/Shaunar_apprenticereviewsService'
 import { Shaunar_apprenticesService as Apprentices } from '../generated/services/Shaunar_apprenticesService'
-import { Shaunar_apprenticeskillsService as ApprenticeSkills } from '../generated/services/Shaunar_apprenticeskillsService'
-import { Shaunar_skillsService as Skills } from '../generated/services/Shaunar_skillsService'
-import type { ApprenticeProgress, Skill } from '../models/progress'
+import type { ApprenticeProgress } from '../models/progress'
 import { ukToday } from '../utils/dates'
 import type { ProgressResult } from './progressService'
 
-const evidenceStage = { Planned: 'planned', Developing: 'developing', Evidenced: 'evidenced' } as const
-const reviewStatus = { Scheduled: 'scheduled', Complete: 'complete' } as const
 
 export async function readProgress(apprentice: ApprenticeProgress['apprentice']): Promise<ApprenticeProgress> {
   const filter = `_shaunar_apprentice_value eq ${apprentice.id}`
@@ -26,35 +20,14 @@ export async function readProgress(apprentice: ApprenticeProgress['apprentice'])
     return id
   }
 
-  const [academic, milestones, certs, assignments, schedule] = await Promise.all([
+  const [academic, milestones, certs, skillData, schedule] = await Promise.all([
     listDataverseRows(Academic.getAll, academicColumns, filter),
     listDataverseRows(Milestones.getAll, ['shaunar_apprenticemilestoneid', '_shaunar_apprentice_value', 'shaunar_title',
       'shaunar_category', 'shaunar_dueon', 'shaunar_completedon', 'shaunar_description'], filter),
     readCertificationRecords([apprentice.id]),
-    listDataverseRows(ApprenticeSkills.getAll, ['shaunar_apprenticeskillid', '_shaunar_apprentice_value', '_shaunar_skill_value',
-      'shaunar_evidencestage', 'shaunar_stageupdatedon'], filter),
-    listDataverseRows(Reviews.getAll, ['shaunar_apprenticereviewid', '_shaunar_apprentice_value', 'shaunar_title',
-      'shaunar_reviewerdisplayname', 'shaunar_scheduledon', 'shaunar_reviewstatus'], filter),
+    readAssignedSkills([apprentice.id]),
+    readReviewRecords([apprentice.id]),
   ])
-
-  const apprenticeSkills = assignments.map((row) => ({
-    id: guid(row.shaunar_apprenticeskillid), apprenticeId: apprenticeId(row._shaunar_apprentice_value),
-    skillId: guid(row._shaunar_skill_value), stage: evidenceStage[choice(stages, row.shaunar_evidencestage)],
-    updatedOn: dateOnly(row.shaunar_stageupdatedon),
-  }))
-  const skillIds = [...new Set(apprenticeSkills.map((row) => row.skillId))]
-  const skills: Skill[] = []
-  for (let offset = 0; offset < skillIds.length; offset += 40) {
-    const skillFilter = skillIds.slice(offset, offset + 40).map((id) => `shaunar_skillid eq ${id}`).join(' or ')
-    const rows = await listDataverseRows(Skills.getAll, ['shaunar_skillid', 'shaunar_skillname', 'shaunar_skillkind'], skillFilter)
-    skills.push(...rows.map((row) => ({
-      id: guid(row.shaunar_skillid), name: text(row.shaunar_skillname), kind: choice(kinds, row.shaunar_skillkind),
-    })))
-  }
-  const loadedSkills = new Set(skills.map((skill) => skill.id))
-  if (loadedSkills.size !== skills.length || loadedSkills.size !== skillIds.length || skillIds.some((id) => !loadedSkills.has(id))) {
-    throw new Error('Dataverse did not return the expected skill catalogue records.')
-  }
 
   return {
     apprentice,
@@ -68,13 +41,9 @@ export async function readProgress(apprentice: ApprenticeProgress['apprentice'])
       description: row.shaunar_description, dueOn: row.shaunar_dueon == null ? null : dateOnly(row.shaunar_dueon), completedOn: row.shaunar_completedon == null ? null : dateOnly(row.shaunar_completedon),
     })),
     certifications: certs,
-    skills,
-    apprenticeSkills,
-    reviews: schedule.map((row) => ({
-      id: guid(row.shaunar_apprenticereviewid), apprenticeId: apprenticeId(row._shaunar_apprentice_value),
-      title: text(row.shaunar_title), reviewer: text(row.shaunar_reviewerdisplayname),
-      scheduledOn: dateOnly(row.shaunar_scheduledon), status: reviewStatus[choice(reviews, row.shaunar_reviewstatus)],
-    })),
+    skills: skillData.skills,
+    apprenticeSkills: skillData.assignments,
+    reviews: schedule,
   }
 }
 

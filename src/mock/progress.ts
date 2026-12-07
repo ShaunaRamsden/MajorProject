@@ -25,12 +25,12 @@ export function makeDemoProgress(today: string): ApprenticeProgress {
       { id: 'c4', apprenticeId, name: 'Azure Developer Associate', provider: 'Microsoft', status: 'planned', targetOn: on(50) },
     ],
     skills: [
-      { id: 's1', name: 'Software design principles', kind: 'Knowledge' },
-      { id: 's2', name: 'Version control', kind: 'Skill' },
-      { id: 's3', name: 'Automated testing', kind: 'Skill' },
-      { id: 's4', name: 'Stakeholder communication', kind: 'Behaviour' },
-      { id: 's5', name: 'Inclusive design', kind: 'Knowledge' },
-      { id: 's6', name: 'Reflective practice', kind: 'Behaviour' },
+      { id: 's1', reference: 'DEMO-S01', name: 'Software design principles', kind: 'Knowledge' },
+      { id: 's2', reference: 'DEMO-S02', name: 'Version control', kind: 'Skill' },
+      { id: 's3', reference: 'DEMO-S03', name: 'Automated testing', kind: 'Skill' },
+      { id: 's4', reference: 'DEMO-S04', name: 'Stakeholder communication', kind: 'Behaviour' },
+      { id: 's5', reference: 'DEMO-S05', name: 'Inclusive design', kind: 'Knowledge' },
+      { id: 's6', reference: 'DEMO-S06', name: 'Reflective practice', kind: 'Behaviour' },
     ],
     apprenticeSkills: [
       { id: 'as1', apprenticeId, skillId: 's1', stage: 'evidenced', updatedOn: on(-21) },

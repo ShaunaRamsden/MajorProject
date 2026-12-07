@@ -640,3 +640,8 @@ button.text-link { background: transparent; border: 0; padding: 0; text-align: s
 
 .certification-chart { --axis-width: 0rem; --chart-height: 6rem; }
 .certification-chart figcaption { margin-block-end: 1.5rem; }
+
+.skill-coverage-chart { --axis-width: 0rem; --chart-height: 6rem; }
+.skill-coverage-chart figcaption { margin-block-end: 1.5rem; }
+.skill-chart-count { display: block; }
+.skill-description { white-space: pre-wrap; overflow-wrap: anywhere; }

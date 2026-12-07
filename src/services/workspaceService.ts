@@ -1,3 +1,6 @@
+import type { ReviewAdministration } from './reviewAdministration'
+import type { SkillsAdministration, SkillsSnapshot } from './skillsAdministration'
+import type { evidenceCoverage } from '../utils/skills'
 import type { CertificationAdministration } from './certificationAdministration'
 import type { MilestoneAdministration } from './milestoneAdministration'
 import type { AcademicAdministration } from './academicAdministration'
@@ -23,6 +26,7 @@ export interface CohortApprentice {
   achieved: number
   certifications: number
   certificationSummary?: { planned: number; inProgress: number; expiring: number; expired: number; rate: number | null }
+  skillCoverage?: ReturnType<typeof evidenceCoverage>
   evidenced: number
   skills: number
   managers?: string[]
@@ -43,6 +47,7 @@ export type WorkspaceResult =
       identity: SignedInProfile
       personal?: ProgressService
       manager?: OverviewLoader
+      managerSkills?: () => Promise<SkillsSnapshot>
       managerProfile?: (id: string) => Promise<ApprenticeProgress>
       administrator?: OverviewLoader
       apprentices?: ApprenticeAdministration
@@ -50,6 +55,9 @@ export type WorkspaceResult =
       academic?: AcademicAdministration
       milestones?: MilestoneAdministration
       certifications?: CertificationAdministration
+      skills?: SkillsAdministration
+      adminReviews?: ReviewAdministration
+      managerReviews?: ReviewAdministration
     }
   | { kind: 'denied' }
 

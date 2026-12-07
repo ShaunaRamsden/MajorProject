@@ -1,3 +1,6 @@
+import { ReviewsPage } from './pages/ReviewsPage'
+import { ManagerSkills } from './pages/ManagerSkills'
+import { SkillsPage } from './pages/admin/SkillsPage'
 import { CertificationsPage } from './pages/admin/CertificationsPage'
 import { MilestonesPage } from './pages/admin/MilestonesPage'
 import { AddAssessmentPage, AcademicRecordsPage, AssessmentPage } from './pages/admin/AcademicRecordsPage'
@@ -42,6 +45,7 @@ export default function App({ source }: { source: AppSource }) {
   const visibleNavigation = navigation.filter(({ path, group }) => {
     if (path === '/') return synthetic
     if (group === 'Administration') return Boolean(access?.administrator)
+    if (path === '/manager/reviews') return Boolean(access?.managerReviews)
     if (path === '/manager') return synthetic || Boolean(access?.manager)
     if (group === 'My progress') return Boolean(personalService) && (path !== '/dashboard' || !synthetic)
     return synthetic || Boolean(access)
@@ -70,14 +74,22 @@ export default function App({ source }: { source: AppSource }) {
         <Route path="deadlines" element={state.kind === 'ready' && personalService ? <Deadlines {...state} /> : progressMessage} />
         <Route path="certifications" element={state.kind === 'ready' && personalService ? <Certifications {...state} /> : progressMessage} />
         <Route path="skills" element={progress && personalService ? <Skills progress={progress} /> : progressMessage} />
-        <Route path="reviews" element={progress && personalService ? <Reviews progress={progress} /> : progressMessage} />
+        <Route path="reviews" element={state.kind === 'ready' && personalService ? <Reviews {...state} /> : progressMessage} />
         <Route path="manager" element={synthetic ? <Placeholder title="Manager dashboard"
           description="Manager profiles are available in Dataverse mode." /> : access?.manager
-          ? <Workspace key="manager" identity={access.identity} load={access.manager} managerDrilldown={Boolean(access.managerProfile)} /> : locked} />
+          ? <Workspace key="manager" identity={access.identity} load={access.manager} managerDrilldown={Boolean(access.managerProfile)} managerSkills={Boolean(access.managerSkills)} /> : locked} />
         {!synthetic && <Route path="manager/apprentices/:id" element={access?.managerProfile
-          ? <ManagerApprenticePage read={access.managerProfile} /> : locked} />}
+          ? <ManagerApprenticePage read={access.managerProfile} reviewsAvailable={Boolean(access.managerReviews)} /> : locked} />}
         {!synthetic && <Route path="manager/apprentices/:id/certifications" element={access?.managerProfile
-          ? <ManagerApprenticePage read={access.managerProfile} certificationsOnly /> : locked} />}
+          ? <ManagerApprenticePage read={access.managerProfile} view="certifications" /> : locked} />}
+        {!synthetic && <Route path="manager/skills" element={access?.managerSkills
+          ? <ManagerSkills load={access.managerSkills} /> : locked} />}
+        {!synthetic && <Route path="manager/apprentices/:id/skills" element={access?.managerProfile
+          ? <ManagerApprenticePage read={access.managerProfile} view="skills" /> : locked} />}
+        {!synthetic && <Route path="manager/reviews" element={access?.managerReviews
+          ? <ReviewsPage key="manager-reviews" service={access.managerReviews} manager /> : locked} />}
+        {!synthetic && <Route path="manager/apprentices/:id/reviews" element={access?.managerReviews
+          ? <ReviewsPage key="manager-apprentice-reviews" service={access.managerReviews} manager /> : locked} />}
         {!synthetic && <Route path="admin" element={access?.administrator
           ? <Workspace key="administrator" identity={access.identity} load={access.administrator} administration /> : locked} />}
         {!synthetic && <Route path="admin/apprentices" element={apprenticeManagement
@@ -104,8 +116,12 @@ export default function App({ source }: { source: AppSource }) {
           ? <MilestonesPage service={access.milestones} /> : locked} />}
         {!synthetic && <Route path="admin/certifications" element={access?.administrator && access.certifications
           ? <CertificationsPage service={access.certifications} /> : locked} />}
+        {!synthetic && <Route path="admin/skills" element={access?.administrator && access.skills
+          ? <SkillsPage service={access.skills} /> : locked} />}
+        {!synthetic && <Route path="admin/reviews" element={access?.administrator && access.adminReviews
+          ? <ReviewsPage service={access.adminReviews} /> : locked} />}
         {!synthetic && navigation.filter(({ group, path }) =>
-          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic', '/admin/deadlines', '/admin/certifications'].includes(path),
+          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic', '/admin/deadlines', '/admin/certifications', '/admin/skills', '/admin/reviews'].includes(path),
         ).map(({ path, title }) => <Route path={path} key={path} element={access?.administrator
           ? <Placeholder title={title} description="This administration page is planned for a later increment." /> : locked} />)}
         <Route path="analytics" element={synthetic || access ? <Placeholder title="Analytics & reporting"

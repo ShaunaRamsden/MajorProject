@@ -36,6 +36,8 @@ export interface Skill {
   id: string
   name: string
   kind: 'Knowledge' | 'Skill' | 'Behaviour'
+  reference?: string
+  description?: string
 }
 
 export interface ApprenticeSkill {
@@ -63,8 +65,11 @@ export interface ProgressReview {
   apprenticeId: string
   title: string
   reviewer: string
-  scheduledOn: string
+  scheduledOn: string | null
   status: 'scheduled' | 'complete'
+  completedOn?: string | null
+  outcome?: 'follow-up' | 'no-follow-up' | null
+  nextReviewOn?: string | null
 }
 
 export interface ApprenticeProgress {
