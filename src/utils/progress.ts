@@ -1,9 +1,23 @@
 import type { AcademicRecord, ApprenticeProgress, Milestone, MilestoneState } from '../models/progress'
 import { shiftDays } from './dates'
 
+export function academicSummary(records: readonly Pick<AcademicRecord, 'mark'>[]) {
+  let total = 0
+  let marked = 0
+  for (const { mark } of records) {
+    if (mark === null) continue
+    total += mark
+    marked++
+  }
+  return { marked, pending: records.length - marked, average: marked ? Math.round(total / marked) : null }
+}
+
 export function averageMark(records: readonly Pick<AcademicRecord, 'mark'>[]) {
-  if (!records.length) return null
-  return Math.round(records.reduce((total, record) => total + record.mark, 0) / records.length)
+  return academicSummary(records).average
+}
+
+export function hasDatedMark(record: AcademicRecord): record is AcademicRecord & { mark: number; markedOn: string } {
+  return record.mark !== null && record.markedOn !== null
 }
 
 export function milestoneStatus(milestone: Pick<Milestone, 'dueOn' | 'completedOn'>, today: string): MilestoneState {
@@ -16,7 +30,7 @@ export function summariseProgress(progress: ApprenticeProgress, today: string) {
   const open = progress.milestones.filter((milestone) => milestone.completedOn === null)
   const windowEnd = shiftDays(today, 14)
   return {
-    average: averageMark(progress.academicRecords),
+    ...academicSummary(progress.academicRecords),
     achieved: progress.certifications.filter((item) => item.status === 'achieved').length,
     evidenced: progress.apprenticeSkills.filter((item) => item.stage === 'evidenced').length,
     due: open.filter((item) => item.dueOn >= today && item.dueOn < windowEnd).length,
@@ -30,7 +44,7 @@ export function summariseProgress(progress: ApprenticeProgress, today: string) {
 
 export function recentActivity(progress: ApprenticeProgress) {
   return [
-    ...progress.academicRecords.map((item) => ({
+    ...progress.academicRecords.filter(hasDatedMark).map((item) => ({
       id: item.id, title: `${item.assessment} marked`, detail: item.module, date: item.markedOn,
     })),
     ...progress.milestones.flatMap((item) => item.completedOn ? [{

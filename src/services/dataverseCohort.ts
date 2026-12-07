@@ -1,3 +1,4 @@
+import { readMark } from './dataverseAcademicRecords'
 import { Shaunar_apprenticeskillsshaunar_evidencestage as evidenceStages } from '../generated/models/Shaunar_apprenticeskillsModel'
 import { Shaunar_certificationrecordsshaunar_certificationstatus as certificationStatuses } from '../generated/models/Shaunar_certificationrecordsModel'
 import { Shaunar_academicassessmentrecordsService as Academic } from '../generated/services/Shaunar_academicassessmentrecordsService'
@@ -7,7 +8,7 @@ import { Shaunar_certificationrecordsService as Certifications } from '../genera
 import { shiftDays, ukToday } from '../utils/dates'
 import { averageMark, milestoneStatus } from '../utils/progress'
 import { readManagerAssignments } from './dataverseManagerAssignments'
-import { choice, dateOnly, guid, listDataverseRows, number } from './dataverseReads'
+import { choice, dateOnly, guid, listDataverseRows } from './dataverseReads'
 import type { CohortApprentice, CohortOverview } from './workspaceService'
 
 type Profile = Pick<CohortApprentice, 'id' | 'name' | 'programme'>
@@ -38,7 +39,9 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
       listDataverseRows(Skills.getAll, [parent, 'shaunar_evidencestage'], filter),
     ])
     for (const row of marks) {
-      requireApprentice(row[parent], scopedIds).marks.push({ mark: number(row.shaunar_mark, 0, 100) })
+      const apprentice = requireApprentice(row[parent], scopedIds)
+      const mark = readMark(row.shaunar_mark)
+      if (mark !== null) apprentice.marks.push({ mark })
     }
     for (const row of milestones) {
       const apprentice = requireApprentice(row[parent], scopedIds)

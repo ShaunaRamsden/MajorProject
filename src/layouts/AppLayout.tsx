@@ -5,7 +5,7 @@ import { navigation } from '../config/navigation'
 import { formatDate } from '../utils/dates'
 
 const themeKey = 'apsi-theme'
-const parentRoutes = new Set(['/admin/apprentices', '/admin/managers', '/manager'])
+const parentRoutes = new Set(['/admin/apprentices', '/admin/managers', '/admin/academic', '/manager'])
 
 function readTheme() {
   try {

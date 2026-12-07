@@ -97,12 +97,19 @@ describe('manager workspaces', () => {
     const demo = makeDemoProgress('2026-12-07')
     const managerProfile = vi.fn().mockResolvedValue({
       ...demo, apprentice: { ...demo.apprentice, fullName: 'Fictional Apprentice A' },
+      academicRecords: [...demo.academicRecords, {
+        id: 'mark-pending', apprenticeId: demo.apprentice.id, assessment: 'Fictional draft',
+        module: 'Software', mark: null, markedOn: null,
+      }],
     })
     const user = open('/manager', { managerProfile })
     const table = await screen.findByRole('table', { name: 'Apprentice directory' })
     await user.click(within(table).getByRole('link', { name: 'Fictional Apprentice A' }))
     expect(await screen.findByRole('heading', { name: 'Fictional Apprentice A' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Academic performance' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Academic performance' }).textContent).toContain('1 assessment has no recorded mark')
+    const assessments = screen.getByRole('table', { name: 'Assessment records' })
+    expect(within(assessments).getByRole('row', { name: /Fictional draft.*Unmarked/ })).toBeTruthy()
+    expect(within(assessments).queryByRole('link')).toBeNull()
     expect(screen.getByRole('table', { name: 'Open milestones' })).toBeTruthy()
     expect(screen.getByRole('table', { name: 'Progress reviews' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Edit apprentice' })).toBeNull()

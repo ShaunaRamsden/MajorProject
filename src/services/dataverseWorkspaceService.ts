@@ -1,3 +1,4 @@
+import { createAcademicAdministration } from './dataverseAcademicAdministration'
 import { getContext } from '@microsoft/power-apps/app'
 import { RetrieveUserPrivilegesService } from '../generated/services/RetrieveUserPrivilegesService'
 import { Shaunar_apprenticesService as Apprentices } from '../generated/services/Shaunar_apprenticesService'
@@ -30,6 +31,8 @@ async function checkAdministration(userId: string) {
   }
   return {
     canAdminister: ['Write', 'Share', 'Assign'].every((operation) => globalPrivileges.has(`prv${operation}shaunar_Apprentice`)),
+    canReadAcademic: effectivePrivileges.has('prvReadshaunar_AcademicAssessmentRecord'),
+    canEditAcademic: globalPrivileges.has('prvWriteshaunar_AcademicAssessmentRecord'),
     canOnboard: ['prvCreateshaunar_Apprentice', 'prvAppendshaunar_Apprentice', 'prvReadUser', 'prvAppendToUser']
       .every((name) => effectivePrivileges.has(name)),
   }
@@ -57,7 +60,7 @@ export const dataverseWorkspaceService: WorkspaceService = {
       const userId = guid(caller.data?.UserId)
       if (user.systemUserId && guid(user.systemUserId) !== userId) return { kind: 'denied' }
 
-      const [profiles, { canAdminister, canOnboard }] = await Promise.all([
+      const [profiles, { canAdminister, canOnboard, canReadAcademic, canEditAcademic }] = await Promise.all([
         readProfiles(),
         checkAdministration(userId),
       ])
@@ -79,6 +82,7 @@ export const dataverseWorkspaceService: WorkspaceService = {
         administrator: canAdminister ? async () => readCohort(await readProfiles(), true) : undefined,
         apprentices: canAdminister ? createApprenticeAdministration(canOnboard) : undefined,
         managers: canAdminister ? dataverseManagerAdministration : undefined,
+        academic: canAdminister && canReadAcademic ? createAcademicAdministration(canEditAcademic) : undefined,
       }
     } catch (error) {
       if (denied(error)) return { kind: 'denied' }

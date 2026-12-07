@@ -1,12 +1,13 @@
 import type { AcademicRecord } from '../models/progress'
 import { formatDate, formatMonth } from '../utils/dates'
+import { hasDatedMark } from '../utils/progress'
 
 export function AcademicChart({ records }: { records: readonly AcademicRecord[] }) {
-  const recent = [...records]
+  const recent = records.filter(hasDatedMark)
     .sort((first, second) => first.markedOn.localeCompare(second.markedOn))
     .slice(-6)
 
-  if (!recent.length) return <p className="empty-copy">No marked assessments to display.</p>
+  if (!recent.length) return <p className="empty-copy">No dated marks to display.</p>
 
   return (
     <figure className="academic-chart">

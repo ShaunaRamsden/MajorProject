@@ -60,6 +60,22 @@ describe('Dataverse workspace service', () => {
     })
   })
 
+  it('enables academic editing only with the required effective Dataverse privileges', async () => {
+    const privileges = ['Write', 'Share', 'Assign'].map(
+      (operation) => ({ PrivilegeName: `prv${operation}shaunar_Apprentice`, Depth: 'Global' }),
+    )
+    privileges.push({ PrivilegeName: 'prvReadshaunar_AcademicAssessmentRecord', Depth: 'Global' })
+    vi.mocked(RetrieveUserPrivilegesService.RetrieveUserPrivileges)
+      .mockResolvedValue({ success: true, data: { RolePrivileges: privileges } })
+    await expect(dataverseWorkspaceService.getWorkspace()).resolves.toMatchObject({
+      kind: 'ready', academic: { get: expect.any(Function), update: undefined },
+    })
+    privileges.push({ PrivilegeName: 'prvWriteshaunar_AcademicAssessmentRecord', Depth: 'Global' })
+    await expect(dataverseWorkspaceService.getWorkspace()).resolves.toMatchObject({
+      kind: 'ready', academic: { get: expect.any(Function), update: expect.any(Function) },
+    })
+  })
+
   it('allows personal and manager navigation when the caller can read both own and other records', async () => {
     vi.mocked(Apprentices.getAll).mockResolvedValue({
       success: true,

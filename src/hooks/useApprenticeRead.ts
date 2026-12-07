@@ -14,7 +14,8 @@ export function useApprenticeRead<T>(load: () => Promise<T>) {
     }, (error: unknown) => {
       if (!current) return
       const kind = denied(error) || (error instanceof ApprenticeAdministrationError && error.kind === 'denied')
-        ? 'denied' : error instanceof ApprenticeAdministrationError && error.kind === 'not-found' ? 'not-found' : 'error'
+        ? 'denied' : error instanceof ApprenticeAdministrationError && error.kind === 'not-found' ||
+          (typeof error === 'object' && error !== null && 'status' in error && error.status === 404) ? 'not-found' : 'error'
       setSnapshot({ load, attempt, state: { kind } })
     })
     return () => { current = false }

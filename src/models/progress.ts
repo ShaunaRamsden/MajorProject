@@ -11,8 +11,12 @@ export interface AcademicRecord {
   apprenticeId: string
   module: string
   assessment: string
-  markedOn: string
-  mark: number
+  markedOn: string | null
+  mark: number | null
+  academicYear?: string | null
+  moduleCredits?: number | null
+  assessmentWeighting?: number | null
+  assessmentAttempt?: number | null
 }
 
 export interface Certification {

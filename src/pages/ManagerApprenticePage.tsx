@@ -16,7 +16,7 @@ export function ManagerApprenticePage({ read }: { read: (id: string) => Promise<
     <div className="page-stack">
       <div className="admin-actions"><Link className="text-link" to="/manager">Back to manager dashboard</Link></div>
       <PageHeading title={progress.apprentice.fullName} description={progress.apprentice.programme} />
-      <ApprenticeProgressOverview progress={progress} includeChart />
+      <ApprenticeProgressOverview progress={progress} includeAcademicRecords />
     </div>
   )
 }

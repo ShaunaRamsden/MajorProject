@@ -36,7 +36,10 @@ describe('Dataverse progress reader', () => {
     const assessment = { ...parent, shaunar_module: 'Module', shaunar_assessment: 'Assessment', shaunar_markedon: '2026-11-01T00:00:00Z' }
     reads.academic
       .mockResolvedValueOnce(page([{ ...assessment, shaunar_academicassessmentrecordid: id(4), shaunar_mark: 0 }], 'page-2'))
-      .mockResolvedValueOnce(page([{ ...assessment, shaunar_academicassessmentrecordid: id(5), shaunar_mark: 76 }]))
+      .mockResolvedValueOnce(page([
+        { ...assessment, shaunar_academicassessmentrecordid: id(5), shaunar_mark: 76 },
+        { ...assessment, shaunar_academicassessmentrecordid: id(15), shaunar_mark: null, shaunar_markedon: null },
+      ]))
     reads.milestones.mockResolvedValue(page([
       { ...parent, shaunar_apprenticemilestoneid: id(6), shaunar_title: 'Overdue', shaunar_category: 587780000, shaunar_dueon: '2026-12-05' },
       { ...parent, shaunar_apprenticemilestoneid: id(7), shaunar_title: 'Upcoming', shaunar_category: 587780001, shaunar_dueon: '2026-12-12' },
@@ -63,7 +66,7 @@ describe('Dataverse progress reader', () => {
     expect(result.progress.academicRecords[0]).toMatchObject({ mark: 0, markedOn: '2026-11-01' })
     expect(result.progress.skills).toEqual([{ id: skill, name: 'Test skill', kind: 'Knowledge' }])
     expect(summariseProgress(result.progress, '2026-12-06')).toMatchObject({
-      average: 38, overdue: 1, due: 1, achieved: 1, evidenced: 1, upcomingReviews: [{ id: id(10) }],
+      average: 38, marked: 2, pending: 1, overdue: 1, due: 1, achieved: 1, evidenced: 1, upcomingReviews: [{ id: id(10) }],
     })
   })
 

@@ -1,19 +1,19 @@
 import type { ApprenticeProgress } from '../models/progress'
 import { formatDate, ukToday } from '../utils/dates'
 import { milestoneStatus, summariseProgress } from '../utils/progress'
-import { AcademicChart } from './AcademicChart'
+import { AcademicAssessmentOverview } from './AcademicAssessmentOverview'
 import { Panel } from './Panel'
 import { RecordTable } from './RecordTable'
 import { MilestoneStatus } from './Status'
 
-export function ApprenticeProgressOverview({ progress, includeChart = false }: { progress: ApprenticeProgress; includeChart?: boolean }) {
+export function ApprenticeProgressOverview({ progress, includeAcademicRecords = false }: { progress: ApprenticeProgress; includeAcademicRecords?: boolean }) {
   const today = ukToday()
   const summary = summariseProgress(progress, today)
   return (
     <>
       <Panel title="Progress summary">
         <dl className="profile-details">
-          <div><dt>Academic average</dt><dd>{summary.average === null ? 'No marked assessments' : `${summary.average}% across ${progress.academicRecords.length} marked assessments`}</dd></div>
+          <div><dt>Academic average</dt><dd>{summary.average === null ? 'No marked assessments' : `${summary.average}% across ${summary.marked} marked assessments`}</dd></div>
           <div><dt>Certifications achieved</dt><dd>{summary.achieved} of {progress.certifications.length}</dd></div>
           <div><dt>Upcoming milestones</dt><dd>{summary.due} due in the next 14 days</dd></div>
           <div><dt>Overdue milestones</dt><dd>{summary.overdue}</dd></div>
@@ -35,9 +35,7 @@ export function ApprenticeProgressOverview({ progress, includeChart = false }: {
           { title: 'Status', cell: (row) => row.status === 'complete' ? 'Complete' : 'Scheduled' },
         ]} empty="No progress reviews have been recorded." />
       </Panel>
-      {includeChart && <Panel title="Academic performance" description="Latest marked assessments">
-        <AcademicChart records={progress.academicRecords} />
-      </Panel>}
+      {includeAcademicRecords && <AcademicAssessmentOverview records={progress.academicRecords} manager />}
     </>
   )
 }

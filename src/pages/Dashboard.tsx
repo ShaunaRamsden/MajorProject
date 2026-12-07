@@ -14,7 +14,7 @@ export function Dashboard({ progress, today, firstName }: { progress: Apprentice
   const metrics = [
     {
       title: 'Average mark', value: summary.average === null ? '—' : `${summary.average}%`,
-      detail: `Across ${academicRecords.length} marked assessments`, icon: GraduationCap, colour: 'mint', to: '/academic',
+      detail: `Across ${summary.marked} marked assessments`, icon: GraduationCap, colour: 'mint', to: '/academic',
     },
     {
       title: 'Certifications', value: `${summary.achieved} / ${certifications.length}`,

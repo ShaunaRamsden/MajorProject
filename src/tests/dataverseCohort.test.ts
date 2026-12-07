@@ -45,7 +45,7 @@ describe('Dataverse cohort overview', () => {
 
   it('uses paginated authorised records, weighted only by assessment count, and the existing 14-day rules', async () => {
     reads.marks.mockResolvedValueOnce(page([{ ...parent, shaunar_mark: 0 }, { ...parent, shaunar_mark: 100 }], 'next'))
-      .mockResolvedValueOnce(page([{ _shaunar_apprentice_value: second, shaunar_mark: 100 }]))
+      .mockResolvedValueOnce(page([{ _shaunar_apprentice_value: second, shaunar_mark: 100 }, { ...parent, shaunar_mark: null }]))
     reads.milestones.mockResolvedValue(page([
       { ...parent, shaunar_dueon: '2026-12-05' },
       { ...parent, shaunar_dueon: '2026-12-19' },

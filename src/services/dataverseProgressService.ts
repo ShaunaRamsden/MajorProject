@@ -1,3 +1,4 @@
+import { academicColumns, mapAcademicRecord } from './dataverseAcademicRecords'
 import { choice, dateOnly, denied, guid, listDataverseRows, number, text } from './dataverseReads'
 import { Shaunar_apprenticemilestonesshaunar_category as categories } from '../generated/models/Shaunar_apprenticemilestonesModel'
 import { Shaunar_skillsshaunar_skillkind as kinds } from '../generated/models/Shaunar_skillsModel'
@@ -28,8 +29,7 @@ export async function readProgress(apprentice: ApprenticeProgress['apprentice'])
   }
 
   const [academic, milestones, certs, assignments, schedule] = await Promise.all([
-    listDataverseRows(Academic.getAll, ['shaunar_academicassessmentrecordid', '_shaunar_apprentice_value', 'shaunar_module',
-      'shaunar_assessment', 'shaunar_markedon', 'shaunar_mark'], filter),
+    listDataverseRows(Academic.getAll, academicColumns, filter),
     listDataverseRows(Milestones.getAll, ['shaunar_apprenticemilestoneid', '_shaunar_apprentice_value', 'shaunar_title',
       'shaunar_category', 'shaunar_dueon', 'shaunar_completedon'], filter),
     listDataverseRows(Certifications.getAll, ['shaunar_certificationrecordid', '_shaunar_apprentice_value', 'shaunar_certificationname',
@@ -61,11 +61,10 @@ export async function readProgress(apprentice: ApprenticeProgress['apprentice'])
 
   return {
     apprentice,
-    academicRecords: academic.map((row) => ({
-      id: guid(row.shaunar_academicassessmentrecordid), apprenticeId: apprenticeId(row._shaunar_apprentice_value),
-      module: text(row.shaunar_module), assessment: text(row.shaunar_assessment),
-      mark: number(row.shaunar_mark, 0, 100), markedOn: dateOnly(row.shaunar_markedon),
-    })),
+    academicRecords: academic.map((row) => {
+      apprenticeId(row._shaunar_apprentice_value)
+      return mapAcademicRecord(row)
+    }),
     milestones: milestones.map((row) => ({
       id: guid(row.shaunar_apprenticemilestoneid), apprenticeId: apprenticeId(row._shaunar_apprentice_value),
       title: text(row.shaunar_title), category: choice(categories, row.shaunar_category),

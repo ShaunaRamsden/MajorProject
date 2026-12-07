@@ -1,3 +1,4 @@
+import type { AcademicAdministration } from './academicAdministration'
 import type { ProgressService } from './progressService'
 import type { ApprenticeAdministration } from './apprenticeAdministration'
 import type { ApprenticeProgress } from '../models/progress'
@@ -41,6 +42,7 @@ export type WorkspaceResult =
       administrator?: OverviewLoader
       apprentices?: ApprenticeAdministration
       managers?: ManagerAdministration
+      academic?: AcademicAdministration
     }
   | { kind: 'denied' }
 
