@@ -480,3 +480,70 @@ table time { white-space: nowrap; }
 [data-theme="dark"] :is(.chart-bar span, .filter-bar input, .filter-bar select, .mobile-toggle) { color: inherit; }
 [data-theme="dark"] .primary-button { color: #102a32; }
 [data-theme="dark"] .primary-button:hover { background: #b0efde; }
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-block-start: .75rem;
+}
+.admin-actions .primary-button { display: inline-block; text-decoration: none; }
+.secondary-button, .sort-button {
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  padding: .5rem .75rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.filter-bar .secondary-button { align-self: end; }
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  border: 0;
+  padding: .25rem;
+  margin: -.25rem;
+  background: transparent;
+  text-align: start;
+}
+.secondary-button:hover, .sort-button:hover { text-decoration: underline; }
+.secondary-button:disabled, .admin-actions .primary-button:disabled { cursor: default; opacity: .65; }
+.admin-form { margin-block-start: 1rem; }
+.admin-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.admin-fields :is(label, .admin-field) { display: grid; align-content: start; gap: .375rem; font-size: .875rem; font-weight: 650; }
+.admin-fields input, .admin-fields select {
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  padding: .5rem .625rem;
+  font: inherit;
+}
+.admin-fields input[aria-invalid="true"] { border-color: currentColor; }
+.admin-fields input[readonly] { color: var(--muted); }
+.field-error { font-weight: 650; color: #962b2b; }
+[data-theme="dark"] .field-error { color: #ffb6b6; }
+.admin-form [role="alert"] { margin-block-end: 1rem; }
+.admin-notice { color: inherit; border-inline-start: 3px solid currentColor; padding: .5rem .75rem; }
+.profile-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .875rem 1rem;
+  margin-block: 1rem .25rem;
+}
+.profile-details dt { color: var(--muted); font-size: .875rem; }
+.profile-details dd { margin-inline-start: 0; margin-block-start: .25rem; overflow-wrap: anywhere; }

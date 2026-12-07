@@ -19,7 +19,7 @@ const certificationStatus = { Planned: 'planned', 'In progress': 'in-progress', 
 const evidenceStage = { Planned: 'planned', Developing: 'developing', Evidenced: 'evidenced' } as const
 const reviewStatus = { Scheduled: 'scheduled', Complete: 'complete' } as const
 
-async function readProgress(apprentice: ApprenticeProgress['apprentice']): Promise<ApprenticeProgress> {
+export async function readProgress(apprentice: ApprenticeProgress['apprentice']): Promise<ApprenticeProgress> {
   const filter = `_shaunar_apprentice_value eq ${apprentice.id}`
   function apprenticeId(value: unknown) {
     const id = guid(value)

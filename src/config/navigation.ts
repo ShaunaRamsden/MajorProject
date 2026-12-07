@@ -1,6 +1,6 @@
 import {
   Award, CalendarDays, ChartNoAxesCombined, ClipboardList, GraduationCap, LayoutDashboard,
-  ListChecks, Settings, Shield, Users,
+  ListChecks, Settings, Shield, UserRound, Users,
 } from 'lucide-react'
 
 export const navigation = [
@@ -14,5 +14,13 @@ export const navigation = [
   { path: '/manager', title: 'Manager Dashboard', label: 'Manager dashboard', icon: Users, group: 'Workspace' },
   { path: '/analytics', title: 'Analytics and Reporting', label: 'Analytics & reporting', icon: ChartNoAxesCombined, group: 'Workspace' },
   { path: '/settings', title: 'Settings', label: 'Settings', icon: Settings, group: 'Workspace' },
-  { path: '/admin', title: 'APSI administration', label: 'APSI administration', icon: Shield, group: 'Workspace' },
+  { path: '/admin', title: 'Administration overview', label: 'Overview', icon: Shield, group: 'Administration' },
+  { path: '/admin/apprentices', title: 'Apprentices', label: 'Apprentices', icon: UserRound, group: 'Administration' },
+  { path: '/admin/managers', title: 'Managers', label: 'Managers', icon: Users, group: 'Administration' },
+  { path: '/admin/academic', title: 'Academic Records', label: 'Academic Records', icon: GraduationCap, group: 'Administration' },
+  { path: '/admin/deadlines', title: 'Deadlines and Milestones', label: 'Deadlines and Milestones', icon: CalendarDays, group: 'Administration' },
+  { path: '/admin/certifications', title: 'Certifications', label: 'Certifications', icon: Award, group: 'Administration' },
+  { path: '/admin/skills', title: 'Skills and KSBs', label: 'Skills and KSBs', icon: ListChecks, group: 'Administration' },
+  { path: '/admin/reviews', title: 'Progress Reviews', label: 'Progress Reviews', icon: ClipboardList, group: 'Administration' },
+  { path: '/admin/settings', title: 'Settings', label: 'Settings', icon: Settings, group: 'Administration' },
 ] as const

@@ -3,6 +3,7 @@ import { RetrieveUserPrivilegesService } from '../generated/services/RetrieveUse
 import { Shaunar_apprenticesService as Apprentices } from '../generated/services/Shaunar_apprenticesService'
 import { WhoAmIService } from '../generated/services/WhoAmIService'
 import { readCohort } from './dataverseCohort'
+import { createApprenticeAdministration } from './dataverseApprenticeAdministration'
 import { readPersonalProgress } from './dataverseProgressService'
 import { denied, guid, listDataverseRows, text } from './dataverseReads'
 import type { WorkspaceService } from './workspaceService'
@@ -14,14 +15,32 @@ async function checkAdministration(userId: string) {
   if (!Array.isArray(privileges)) throw new Error('Invalid Dataverse privilege response.')
 
   const globalPrivileges = new Set<unknown>()
+  const effectivePrivileges = new Set<unknown>()
   for (const privilege of privileges as unknown[]) {
     if (typeof privilege !== 'object' || privilege === null ||
         !('Depth' in privilege) || !('PrivilegeName' in privilege)) {
       throw new Error('Invalid Dataverse privilege.')
     }
     if (privilege.Depth === 'Global') globalPrivileges.add(privilege.PrivilegeName)
+    if (['Basic', 'Local', 'Deep', 'Global'].includes(String(privilege.Depth))) {
+      effectivePrivileges.add(privilege.PrivilegeName)
+    }
   }
-  return ['Write', 'Share', 'Assign'].every((operation) => globalPrivileges.has(`prv${operation}shaunar_Apprentice`))
+  return {
+    canAdminister: ['Write', 'Share', 'Assign'].every((operation) => globalPrivileges.has(`prv${operation}shaunar_Apprentice`)),
+    canOnboard: ['prvCreateshaunar_Apprentice', 'prvAppendshaunar_Apprentice', 'prvReadUser', 'prvAppendToUser']
+      .every((name) => effectivePrivileges.has(name)),
+  }
+}
+
+async function readProfiles() {
+  const rows = await listDataverseRows(Apprentices.getAll, [
+    'shaunar_apprenticeid', 'shaunar_fullname', 'shaunar_programme', '_shaunar_dataverseuser_value',
+  ])
+  return rows.map((row) => ({
+    id: guid(row.shaunar_apprenticeid), name: text(row.shaunar_fullname), programme: text(row.shaunar_programme),
+    userId: guid(row._shaunar_dataverseuser_value),
+  })).sort((first, second) => first.name.localeCompare(second.name, 'en-GB'))
 }
 
 export const dataverseWorkspaceService: WorkspaceService = {
@@ -36,16 +55,10 @@ export const dataverseWorkspaceService: WorkspaceService = {
       const userId = guid(caller.data?.UserId)
       if (user.systemUserId && guid(user.systemUserId) !== userId) return { kind: 'denied' }
 
-      const [readableProfiles, canAdminister] = await Promise.all([
-        listDataverseRows(Apprentices.getAll, [
-          'shaunar_apprenticeid', 'shaunar_fullname', 'shaunar_programme', '_shaunar_dataverseuser_value',
-        ]),
+      const [profiles, { canAdminister, canOnboard }] = await Promise.all([
+        readProfiles(),
         checkAdministration(userId),
       ])
-      const profiles = readableProfiles.map((row) => ({
-        id: guid(row.shaunar_apprenticeid), name: text(row.shaunar_fullname), programme: text(row.shaunar_programme),
-        userId: guid(row._shaunar_dataverseuser_value),
-      })).sort((first, second) => first.name.localeCompare(second.name, 'en-GB'))
       const personalProfiles = profiles.filter((profile) => profile.userId === userId)
       if (personalProfiles.length > 1) throw new Error('Multiple Dataverse profiles match the signed-in user.')
       const otherProfiles = profiles.filter((profile) => profile.userId !== userId)
@@ -56,7 +69,8 @@ export const dataverseWorkspaceService: WorkspaceService = {
         identity: { fullName, firstName: fullName.split(/\s+/)[0] ?? fullName },
         personal: personalProfiles.length ? { getCurrentProgress: () => readPersonalProgress(userId) } : undefined,
         manager: otherProfiles.length ? () => readCohort(otherProfiles, false) : undefined,
-        administrator: canAdminister ? () => readCohort(profiles, true) : undefined,
+        administrator: canAdminister ? async () => readCohort(await readProfiles(), true) : undefined,
+        apprentices: canAdminister ? createApprenticeAdministration(canOnboard) : undefined,
       }
     } catch (error) {
       if (denied(error)) return { kind: 'denied' }

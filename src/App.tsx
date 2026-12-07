@@ -9,6 +9,9 @@ import { Deadlines } from './pages/Deadlines'
 import { Certifications, Reviews, Skills } from './pages/ProgressRecords'
 import { Placeholder, ProgressMessage } from './pages/RouteMessages'
 import { Workspace, WorkspaceMessage } from './pages/Workspace'
+import { ApprenticeDirectory } from './pages/admin/ApprenticeDirectory'
+import { AddApprentice, EditApprentice } from './pages/admin/ApprenticeForm'
+import { ApprenticeProfilePage } from './pages/admin/ApprenticeProfilePage'
 import type { ProgressService } from './services/progressService'
 import type { WorkspaceService } from './services/workspaceService'
 import { ukToday } from './utils/dates'
@@ -33,7 +36,7 @@ export default function App({ source }: { source: AppSource }) {
     ? <Dashboard {...state} firstName={access?.identity.firstName} /> : progressMessage
   const visibleNavigation = navigation.filter(({ path, group }) => {
     if (path === '/') return synthetic
-    if (path === '/admin') return Boolean(access?.administrator)
+    if (group === 'Administration') return Boolean(access?.administrator)
     if (path === '/manager') return synthetic || Boolean(access?.manager)
     if (group === 'My progress') return Boolean(personalService) && (path !== '/dashboard' || !synthetic)
     return synthetic || Boolean(access)
@@ -42,6 +45,7 @@ export default function App({ source }: { source: AppSource }) {
   const landing = access?.administrator ? '/admin' : access?.manager ? '/manager' : access?.personal ? '/dashboard' : undefined
   const home = synthetic ? dashboard : landing ? <Navigate replace to={landing} />
     : workspace.state.kind === 'denied' ? <Navigate replace to="/access-denied" /> : locked
+  const apprenticeManagement = access?.administrator && access.apprentices
 
   return (
     <Routes>
@@ -60,6 +64,18 @@ export default function App({ source }: { source: AppSource }) {
           ? <Workspace key="manager" identity={access.identity} load={access.manager} /> : locked} />
         {!synthetic && <Route path="admin" element={access?.administrator
           ? <Workspace key="administrator" identity={access.identity} load={access.administrator} administration /> : locked} />}
+        {!synthetic && <Route path="admin/apprentices" element={apprenticeManagement
+          ? <ApprenticeDirectory service={apprenticeManagement} /> : locked} />}
+        {!synthetic && <Route path="admin/apprentices/new" element={apprenticeManagement
+          ? <AddApprentice service={apprenticeManagement} /> : locked} />}
+        {!synthetic && <Route path="admin/apprentices/:id" element={apprenticeManagement
+          ? <ApprenticeProfilePage service={apprenticeManagement} /> : locked} />}
+        {!synthetic && <Route path="admin/apprentices/:id/edit" element={apprenticeManagement
+          ? <EditApprentice service={apprenticeManagement} /> : locked} />}
+        {!synthetic && navigation.filter(({ group, path }) =>
+          group === 'Administration' && path !== '/admin' && path !== '/admin/apprentices',
+        ).map(({ path, title }) => <Route path={path} key={path} element={access?.administrator
+          ? <Placeholder title={title} description="This administration page is planned for a later increment." /> : locked} />)}
         <Route path="analytics" element={synthetic || access ? <Placeholder title="Analytics & reporting"
           description="Reporting is planned for a later phase." /> : locked} />
         <Route path="settings" element={synthetic || access ? <Placeholder title="Settings"

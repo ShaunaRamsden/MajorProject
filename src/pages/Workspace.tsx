@@ -80,7 +80,8 @@ export function Workspace({ identity, load, administration = false }: {
           </article>
         ))}
       </section>
-      <Panel title="Apprentice overview" description={administration ? 'Manager names reflect direct Dataverse shares to users with the APSI Manager role.' : undefined}>
+      <Panel title="Apprentice overview" description={administration ? 'Manager names reflect direct Dataverse shares to users with the APSI Manager role.' : undefined}
+        link={administration ? { to: '/admin/apprentices', label: 'Manage apprentices' } : undefined}>
         {assignmentsUnavailable && <p className="empty-copy" role="status">Manager assignments could not be verified.</p>}
         <RecordTable label="Apprentice overview" rows={apprentices} columns={[
           { title: 'Apprentice', cell: (row) => row.name },

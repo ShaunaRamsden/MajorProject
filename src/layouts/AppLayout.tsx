@@ -36,7 +36,8 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
     }
   }
   const { pathname } = useLocation()
-  const activeRoute = navigation.find((item) => item.path === pathname)
+  const activeRoute = navigation.find((item) => item.path === pathname) ??
+    navigation.find((item) => item.path === '/admin/apprentices' && pathname.startsWith(`${item.path}/`))
   const main = useRef<HTMLElement>(null)
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const previousPath = useRef(pathname)
@@ -86,12 +87,12 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
           <div className="sidebar-label"><strong>APSI</strong><span>Apprenticeship workspace</span></div>
         </div>
         <nav aria-label="Main navigation">
-          {(['My progress', 'Workspace'] as const).map((group) => {
+          {(['My progress', 'Workspace', 'Administration'] as const).map((group) => {
             const links = visibleNavigation.filter((item) => item.group === group)
-            return links.length > 0 && <div className="nav-group" key={group}>
+            return links.length > 0 && <div className="nav-group" key={group} role="group" aria-label={group}>
               <p className="nav-heading" aria-hidden="true">{group}</p>
               {links.map(({ path, label, icon: Icon }) => (
-                <NavLink key={path} to={path} end aria-label={label} title={collapsed ? label : undefined}
+                <NavLink key={path} to={path} end={path !== '/admin/apprentices'} aria-label={label} title={collapsed ? label : undefined}
                   onClick={() => {
                     if (open) {
                       setOpen(false)

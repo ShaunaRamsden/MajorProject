@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 interface Column<RecordType> {
   title: string
   cell: (record: RecordType) => ReactNode
+  sort?: { direction?: 'ascending' | 'descending'; onClick: () => void }
 }
 
 export function RecordTable<RecordType extends { id: string }>({
@@ -20,7 +22,12 @@ export function RecordTable<RecordType extends { id: string }>({
       <table>
         <caption className="sr-only">{label}</caption>
         <thead>
-          <tr>{columns.map((column) => <th scope="col" key={column.title}>{column.title}</th>)}</tr>
+          <tr>{columns.map(({ title, sort }) => {
+            const Icon = sort?.direction === 'ascending' ? ArrowUp : sort?.direction === 'descending' ? ArrowDown : ArrowUpDown
+            return <th scope="col" key={title} aria-sort={sort?.direction}>{sort
+              ? <button className="sort-button" type="button" onClick={sort.onClick}>{title}<Icon size={14} aria-hidden="true" /></button>
+              : title}</th>
+          })}</tr>
         </thead>
         <tbody>
           {rows.map((row) => (

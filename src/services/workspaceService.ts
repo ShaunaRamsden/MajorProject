@@ -1,4 +1,5 @@
 import type { ProgressService } from './progressService'
+import type { ApprenticeAdministration } from './apprenticeAdministration'
 
 export interface SignedInProfile {
   fullName: string
@@ -35,6 +36,7 @@ export type WorkspaceResult =
       personal?: ProgressService
       manager?: OverviewLoader
       administrator?: OverviewLoader
+      apprentices?: ApprenticeAdministration
     }
   | { kind: 'denied' }
 
