@@ -62,7 +62,7 @@ export function Dashboard({ progress, today, firstName }: { progress: Apprentice
                   <span className="row-icon"><CalendarDays size={17} aria-hidden="true" /></span>
                   <div className="record-copy">
                     <strong>{item.title}</strong>
-                    <p>{item.category} · <time dateTime={item.dueOn}>{formatDate(item.dueOn)}</time></p>
+                    <p>{item.category} · {item.dueOn ? <time dateTime={item.dueOn}>{formatDate(item.dueOn)}</time> : 'No due date'}</p>
                   </div>
                   <MilestoneStatus status={milestoneStatus(item, today)} />
                 </li>

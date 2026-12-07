@@ -78,7 +78,8 @@ export function ManagersPage({ service }: { service: ManagerAdministration }) {
           { title: 'Eligibility', cell: (row) => <Status tone={row.eligible ? 'green' : 'neutral'}>{row.eligible ? 'Eligible' : 'Unavailable'}</Status> },
         ]} empty={managers.length ? 'No managers match your filters.' : 'No APSI managers were found.'} />
       </Panel>
-      <Panel title="Unassigned apprentices" description="No direct shares to an APSI Manager were found on these profiles or their related records.">
+      <Panel title="Unassigned apprentices" description={service.change ? 'These profiles have no primary manager in the verified assignment service.'
+        : 'No direct shares to an APSI Manager were found on these profiles or their related records.'}>
         <AssignmentTable label="Unassigned apprentices" rows={unassigned} />
       </Panel>
       {review.length > 0 && <Panel title="Assignments needing review"
@@ -109,7 +110,7 @@ export function ManagerProfilePage({ service }: { service: ManagerAdministration
     <div className="page-stack">
       <Link className="text-link" to="/admin/managers">Back to managers</Link>
       <PageHeading title={manager.name} description={manager.eligible ? 'Eligible APSI manager' : 'This APSI manager is unavailable for assignments.'} />
-      <Panel title="Verified apprentices" description={`${assigned.length} with direct Read shares verified across related records`}>
+      <Panel title="Verified apprentices" description={`${assigned.length} with ${service.change ? 'managed' : 'direct'} Read access verified across related records`}>
         <AssignmentTable label="Verified apprentices" rows={assigned} />
       </Panel>
       {review.length > 0 && <Panel title="Shares needing review"><AssignmentTable label="Shares needing review" rows={review} /></Panel>}

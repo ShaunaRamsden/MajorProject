@@ -1,5 +1,6 @@
-import type { AcademicRecord, ApprenticeProgress, Milestone, MilestoneState } from '../models/progress'
-import { shiftDays } from './dates'
+import type { AcademicRecord, ApprenticeProgress } from '../models/progress'
+import { milestoneSummary } from './milestones'
+export { milestoneStatus } from './milestones'
 
 export function academicSummary(records: readonly Pick<AcademicRecord, 'mark'>[]) {
   let total = 0
@@ -20,22 +21,16 @@ export function hasDatedMark(record: AcademicRecord): record is AcademicRecord &
   return record.mark !== null && record.markedOn !== null
 }
 
-export function milestoneStatus(milestone: Pick<Milestone, 'dueOn' | 'completedOn'>, today: string): MilestoneState {
-  if (milestone.completedOn) return 'Complete'
-  if (milestone.dueOn < today) return 'Overdue'
-  return 'Upcoming'
-}
-
 export function summariseProgress(progress: ApprenticeProgress, today: string) {
   const open = progress.milestones.filter((milestone) => milestone.completedOn === null)
-  const windowEnd = shiftDays(today, 14)
+  const milestones = milestoneSummary(progress.milestones, today)
   return {
     ...academicSummary(progress.academicRecords),
     achieved: progress.certifications.filter((item) => item.status === 'achieved').length,
     evidenced: progress.apprenticeSkills.filter((item) => item.stage === 'evidenced').length,
-    due: open.filter((item) => item.dueOn >= today && item.dueOn < windowEnd).length,
-    overdue: open.filter((item) => item.dueOn < today).length,
-    openMilestones: open.sort((first, second) => first.dueOn.localeCompare(second.dueOn)),
+    due: milestones.dueSoon,
+    overdue: milestones.overdue,
+    openMilestones: open.sort((first, second) => (first.dueOn ?? '9999-12-31').localeCompare(second.dueOn ?? '9999-12-31')),
     upcomingReviews: progress.reviews
       .filter((review) => review.status === 'scheduled' && review.scheduledOn >= today)
       .sort((first, second) => first.scheduledOn.localeCompare(second.scheduledOn)),

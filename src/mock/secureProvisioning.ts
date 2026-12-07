@@ -1,0 +1,188 @@
+import type { MilestoneDetails, MilestoneProvisioning, MilestoneWriteResult } from '../services/milestoneAdministration'
+import { validateMilestone } from '../utils/milestoneForm'
+import { ukToday } from '../utils/dates'
+import type { AssessmentProvisioning, AssessmentDetails } from '../services/academicAdministration'
+import { AcademicSaveError } from '../services/academicAdministration'
+import type { AssignmentCommand, ManagerAdministration, ManagerDirectorySnapshot } from '../services/managerAdministration'
+import { planAssignment } from '../services/managerAdministration'
+import { assessmentIdentity, validateAssessment } from '../utils/academicAdministration'
+
+type AssignmentChange = NonNullable<ManagerAdministration['change']>
+type Result = Awaited<ReturnType<AssignmentChange>> | Awaited<ReturnType<AssessmentProvisioning['create']>> | MilestoneWriteResult
+type Failure = 'denied' | 'conflict' | 'rolled-back'
+type Access = { ownerId: string; managedManagerId: string | null; unrelatedReaders: string[] }
+type StoredAssessment = { detail: AssessmentDetails; access: Access }
+type LocalState = {
+  directory: ManagerDirectorySnapshot
+  records: StoredAssessment[]
+  milestones: { detail: MilestoneDetails; access: Access }[]
+  receipts: Record<string, { caller: string; fingerprint: string; result: Result }>
+}
+
+export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, owners: Record<string, string>) {
+  let state: LocalState = { directory: structuredClone(initial), records: [], milestones: [], receipts: {} }
+  let queue = Promise.resolve<unknown>(undefined)
+  let nextFailure: 'owner' | 'share' | undefined
+  let conflict = false
+
+  function transaction<ResultType>(work: (draft: LocalState) => ResultType): Promise<ResultType> {
+    const result = queue.then(() => {
+      const draft = structuredClone(state)
+      const receipt = work(draft)
+      state = draft
+      return receipt
+    })
+    queue = result.catch(() => undefined)
+    return result
+  }
+
+  class Rejected extends Error {
+    constructor(readonly kind: Failure) { super(kind) }
+  }
+
+  function execute<ResultType extends Result>(caller: string, administrator: boolean, id: string, fingerprint: string,
+    work: (draft: LocalState) => ResultType) {
+    return transaction(draft => {
+      if (!administrator) throw new Rejected('denied')
+      const receipt = Object.hasOwn(draft.receipts, id) ? draft.receipts[id] : undefined
+      if (receipt) {
+        if (receipt.caller !== caller || receipt.fingerprint !== fingerprint) throw new Rejected('conflict')
+        return receipt.result as ResultType
+      }
+      if (conflict) {
+        conflict = false
+        throw new Rejected('conflict')
+      }
+      const result = work(draft)
+      draft.receipts[id] = { caller, fingerprint, result }
+      return result
+    }).catch((error: unknown) => {
+      if (error instanceof Rejected) return { kind: error.kind }
+      throw error
+    })
+  }
+
+  function verifyAccess(row: { access: Access }, ownerId: string, managerId: string | null) {
+    const failure = nextFailure
+    nextFailure = undefined
+    if (failure === 'owner' || failure === 'share' || row.access.ownerId !== ownerId || row.access.managedManagerId !== managerId) {
+      throw new Rejected('rolled-back')
+    }
+  }
+
+  function assignment(command: AssignmentCommand, caller: string, administrator: boolean): ReturnType<AssignmentChange> {
+    const fingerprint = JSON.stringify(['assignment', command.operation, command.apprenticeId,
+      command.previousManagerId, command.managerId, command.expectedRevision])
+    return execute(caller, administrator, command.requestId, fingerprint, draft => {
+      const planned = planAssignment(draft.directory, command.apprenticeId, command.managerId, command.requestId)
+      if ('error' in planned || planned.expectedRevision !== command.expectedRevision ||
+          planned.previousManagerId !== command.previousManagerId || planned.operation !== command.operation) throw new Rejected('conflict')
+      const row = draft.directory.apprentices.find(({ id }) => id === command.apprenticeId)!
+      const owner = owners[row.id]
+      if (!owner) throw new Rejected('conflict')
+      for (const record of [...draft.records, ...draft.milestones].filter(({ detail }) => detail.apprenticeId === row.id)) {
+        record.access.managedManagerId = command.managerId
+        verifyAccess(record, owner, command.managerId)
+      }
+      row.managerIds = command.managerId ? [command.managerId] : []
+      row.state = command.managerId ? 'assigned' : 'unassigned'
+      row.revision = crypto.randomUUID()
+      return { kind: 'verified' as const, requestId: command.requestId, apprenticeId: row.id, managerId: command.managerId }
+    })
+  }
+
+  function services(caller: string, administrator: boolean) {
+    const empty = { id: '', apprenticeId: '', module: '', assessment: '', mark: null, markedOn: null }
+    const managers: ManagerAdministration = {
+      load: async () => {
+        if (!administrator) throw new Rejected('denied')
+        return structuredClone(state.directory)
+      },
+      change: command => assignment(command, caller, administrator),
+    }
+    const provisioning: AssessmentProvisioning = {
+      candidates: async () => {
+        if (!administrator) throw new Rejected('denied')
+        return state.directory.apprentices.flatMap(row => row.active && row.state === 'assigned' && row.revision &&
+          row.managerIds.length === 1 && state.directory.managers.some(manager => manager.id === row.managerIds[0] && manager.eligible)
+          ? [{ id: row.id, name: row.name, revision: row.revision }] : [])
+      },
+      create: command => {
+        const { fields, errors } = validateAssessment(command.values, empty, true)
+        const fingerprint = JSON.stringify(['assessment', command.apprenticeId, command.expectedRevision, fields])
+        return execute(caller, administrator, command.requestId, fingerprint, draft => {
+          if (Object.keys(errors).length) throw new Rejected('conflict')
+          const row = draft.directory.apprentices.find(({ id }) => id === command.apprenticeId)
+          const manager = draft.directory.managers.find(item => item.id === row?.managerIds[0] && item.eligible)
+          const owner = owners[command.apprenticeId]
+          if (!row?.active || row.state !== 'assigned' || row.managerIds.length !== 1 || !manager ||
+              row.revision !== command.expectedRevision || !owner) throw new Rejected('conflict')
+          if (draft.records.some(({ detail }) => detail.apprenticeId === row.id &&
+            assessmentIdentity(detail) === assessmentIdentity(fields))) throw new Rejected('conflict')
+          const assessmentId = crypto.randomUUID()
+          const record = {
+            detail: { ...fields, id: assessmentId, apprenticeId: row.id, apprenticeName: row.name, active: true, revision: crypto.randomUUID() },
+            access: { ownerId: owner, managedManagerId: manager.id, unrelatedReaders: [] },
+          }
+          draft.records.push(record)
+          verifyAccess(record, owner, manager.id)
+          return { kind: 'verified' as const, requestId: command.requestId, apprenticeId: row.id, assessmentId }
+        })
+      },
+      update: (original, values) => transaction(draft => {
+        if (!administrator) throw new AcademicSaveError('Dataverse denied permission to edit this assessment.')
+        const row = draft.records.find(({ detail }) => detail.id === original.id)
+        if (!row?.detail.active || row.detail.revision !== original.revision ||
+            row.access.ownerId !== owners[row.detail.apprenticeId]) throw new AcademicSaveError('The assessment could not be verified.')
+        const { fields, errors } = validateAssessment(values, row.detail, true)
+        if (Object.keys(errors).length) throw new AcademicSaveError('Check the assessment fields before saving.')
+        if (draft.records.some(({ detail }) => detail.id !== row.detail.id && detail.apprenticeId === row.detail.apprenticeId &&
+          assessmentIdentity(detail) === assessmentIdentity(fields))) throw new AcademicSaveError('An equivalent assessment already exists.')
+        row.detail = { ...row.detail, ...fields, revision: crypto.randomUUID() }
+      }),
+    }
+    const milestones: MilestoneProvisioning = {
+      candidates: provisioning.candidates,
+      save: command => {
+        const { values, errors } = validateMilestone(command.values, ukToday())
+        const fingerprint = JSON.stringify(['milestone', command.kind, command.kind === 'create' ? command.apprenticeId : command.id,
+          command.expectedRevision, values])
+        return execute(caller, administrator, command.requestId, fingerprint, draft => {
+          if (Object.keys(errors).length) throw new Rejected('conflict')
+          const fields = { ...values, completedOn: values.completedOn || null }
+          if (command.kind === 'update') {
+            const row = draft.milestones.find(item => item.detail.id === command.id)
+            if (!row?.detail.active || row.detail.revision !== command.expectedRevision ||
+                row.access.ownerId !== owners[row.detail.apprenticeId]) throw new Rejected('conflict')
+            row.detail = { ...row.detail, ...fields, revision: crypto.randomUUID() }
+            return { kind: 'verified' as const, id: row.detail.id, requestId: command.requestId }
+          }
+          const row = draft.directory.apprentices.find(item => item.id === command.apprenticeId)
+          const manager = draft.directory.managers.find(item => item.id === row?.managerIds[0] && item.eligible)
+          const owner = owners[command.apprenticeId]
+          if (!row?.active || row.state !== 'assigned' || row.revision !== command.expectedRevision ||
+              row.managerIds.length !== 1 || !owner || !manager || manager.id === owner) throw new Rejected('conflict')
+          const id = crypto.randomUUID()
+          const created = { detail: { ...fields, id, apprenticeId: row.id, active: true, revision: crypto.randomUUID() },
+            access: { ownerId: owner, managedManagerId: manager.id, unrelatedReaders: [] } }
+          draft.milestones.push(created)
+          verifyAccess(created, owner, manager.id)
+          return { kind: 'verified' as const, id, requestId: command.requestId }
+        })
+      },
+    }
+    return { managers, provisioning, milestones }
+  }
+
+  return {
+    services,
+    snapshot: () => structuredClone(state),
+    addIndependentReader: (assessmentId: string, readerId: string) => {
+      const assessment = state.records.find(({ detail }) => detail.id === assessmentId)
+      if (!assessment) throw new Error('Fictional assessment unavailable.')
+      assessment.access.unrelatedReaders.push(readerId)
+    },
+    failNextVerification: (kind: 'owner' | 'share') => { nextFailure = kind },
+    failNextClaim: () => { conflict = true },
+  }
+}

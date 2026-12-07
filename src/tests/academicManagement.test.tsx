@@ -101,3 +101,59 @@ it('prevents someone without an administrator workspace from opening the academi
   expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeTruthy()
   expect(get).not.toHaveBeenCalled()
 })
+
+it('shows cohort marks and counts across assessments rather than averaging apprentice means', async () => {
+  const records = [
+    publishedMark, pending,
+    { ...pending, id: 'assessment-c', assessment: 'Gamma test', mark: 80, markedOn: '2026-10-02' },
+    { ...pending, id: 'assessment-d', assessment: 'Delta review', mark: 80, markedOn: '2026-10-03' },
+  ]
+  open('/admin/academic', {
+    kind: 'ready', identity, administrator,
+    academic: { list: async () => ({ records, apprentices: [profile, second] }), get: vi.fn() },
+  })
+  const totals = await screen.findByRole('region', { name: 'Cohort academic overview' })
+  expect(totals.textContent).toContain('Cohort average53%')
+  expect(within(totals).getByText('Based on 3 marked assessments')).toBeTruthy()
+  expect(totals.textContent).toContain('Unmarked1')
+  const chart = within(screen.getByRole('region', { name: 'Latest cohort marks' }))
+  expect(chart.getByText(/Alpha prototype, Software design, .*: 0%/)).toBeTruthy()
+  expect(chart.queryByText(/Beta report/)).toBeNull()
+})
+
+it('creates an unmarked assessment through a supplied secure service using the same request on retry', async () => {
+  const created = { ...publishedMark, mark: null, markedOn: null, submissionDueOn: '2026-12-05', submittedOn: '2026-12-07' }
+  const create = vi.fn<NonNullable<AcademicAdministration['provisioning']>['create']>()
+    .mockResolvedValueOnce({ kind: 'unverified' })
+    .mockImplementation(async (command) => ({
+      kind: 'verified', requestId: command.requestId, apprenticeId: command.apprenticeId, assessmentId: created.id,
+    }))
+  const user = open('/admin/academic', {
+    kind: 'ready', identity, administrator,
+    academic: {
+      list: async () => ({ records: [], apprentices: [profile] }), get: async () => created,
+      provisioning: { create, candidates: async () => [{ ...profile, revision: 'confirmed-generation' }], update: vi.fn() },
+    },
+  })
+  await user.click(await screen.findByRole('link', { name: 'Add assessment' }))
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'Apprentice' }), profile.id)
+  await user.type(screen.getByLabelText(/Assessment title/), 'Fictional entry')
+  await user.type(screen.getByLabelText(/Module name/), 'Fictional module')
+  await user.click(screen.getByRole('button', { name: 'Save assessment' }))
+  expect(await screen.findByText(/result could not be verified/i)).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Retry same request' }))
+  expect(await screen.findByText('Assessment saved.')).toBeTruthy()
+  expect(create.mock.calls[0]?.[0]).toEqual(create.mock.calls[1]?.[0])
+  expect(create.mock.calls[0]?.[0]).toMatchObject({
+    apprenticeId: profile.id, expectedRevision: 'confirmed-generation', values: { mark: '', markedOn: '' },
+  })
+  expect(screen.getByText('Submitted late')).toBeTruthy()
+})
+
+it('blocks direct access to the Add route when no secure service is configured', async () => {
+  open('/admin/academic/new', {
+    kind: 'ready', identity, administrator,
+    academic: { list: vi.fn(), get: vi.fn(), update: vi.fn() },
+  })
+  expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeTruthy()
+})

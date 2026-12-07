@@ -93,11 +93,10 @@ export function createAcademicAdministration(canEdit: boolean): AcademicAdminist
           }
         }
       }
-      const changed: Record<string, string | number | null> = {}
-      for (const key of Object.keys(editableColumns) as (keyof typeof editableColumns)[]) {
-        if (fields[key] !== current[key]) changed[editableColumns[key]] = fields[key]
-      }
-      if (!Object.keys(changed).length) return
+      const changedFields = (Object.keys(editableColumns) as (keyof typeof editableColumns)[])
+        .filter((key) => fields[key] !== current[key])
+      if (!changedFields.length) return
+      const changed = Object.fromEntries(changedFields.map((key) => [editableColumns[key], fields[key]]))
       // Repeat the revision check after the duplicate query. The SDK sends If-Match: *.
       const latest = assessmentDetails(await readAssessment(id), scope)
       if (current.revision !== latest.revision) {
@@ -108,6 +107,12 @@ export function createAcademicAdministration(canEdit: boolean): AcademicAdminist
       if (!result.success) {
         if (denied(result.error)) throw new AcademicSaveError('Dataverse denied permission to edit this assessment.')
         throw result.error ?? new Error('Dataverse assessment update failed.')
+      }
+      const savedRow = await readAssessment(id)
+      const saved = mapAcademicRecord(savedRow)
+      if (saved.apprenticeId !== parentId || savedRow._ownerid_value?.toLowerCase() !== guid(row._ownerid_value) ||
+          savedRow.statecode !== row.statecode || changedFields.some((key) => saved[key] !== fields[key])) {
+        throw new AcademicSaveError('Dataverse did not confirm the saved values or record ownership. Reopen the assessment to review it.')
       }
     } : undefined,
   }

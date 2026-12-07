@@ -17,7 +17,7 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
   const today = ukToday()
   const windowEnd = shiftDays(today, 14)
   const apprentices = profiles.map((profile) => ({
-    ...profile, average: null as number | null, upcoming: 0, overdue: 0, achieved: 0,
+    ...profile, average: null as number | null, upcoming: 0, overdue: 0, completedMilestones: 0, achieved: 0,
     certifications: 0, evidenced: 0, skills: 0, marks: [] as { mark: number }[],
   }))
   const byId = new Map(apprentices.map((apprentice) => [apprentice.id, apprentice]))
@@ -45,11 +45,12 @@ export async function readCohort(profiles: Profile[], includeAssignments: boolea
     }
     for (const row of milestones) {
       const apprentice = requireApprentice(row[parent], scopedIds)
-      const dueOn = dateOnly(row.shaunar_dueon)
+      const dueOn = row.shaunar_dueon == null ? null : dateOnly(row.shaunar_dueon)
       const completedOn = row.shaunar_completedon == null ? null : dateOnly(row.shaunar_completedon)
       const status = milestoneStatus({ dueOn, completedOn }, today)
       if (status === 'Overdue') apprentice.overdue++
-      if (status === 'Upcoming' && dueOn < windowEnd) apprentice.upcoming++
+      if (status === 'Complete') apprentice.completedMilestones++
+      if ((status === 'Upcoming' || status === 'Due today') && dueOn && dueOn < windowEnd) apprentice.upcoming++
     }
     for (const row of certifications) {
       const apprentice = requireApprentice(row[parent], scopedIds)

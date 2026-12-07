@@ -13,6 +13,8 @@ export interface AcademicRecord {
   assessment: string
   markedOn: string | null
   mark: number | null
+  submissionDueOn?: string | null
+  submittedOn?: string | null
   academicYear?: string | null
   moduleCredits?: number | null
   assessmentWeighting?: number | null
@@ -46,11 +48,12 @@ export interface Milestone {
   apprenticeId: string
   title: string
   category: 'Academic' | 'Certification' | 'Portfolio'
-  dueOn: string
+  description?: string | null
+  dueOn: string | null
   completedOn: string | null
 }
 
-export type MilestoneState = 'Complete' | 'Overdue' | 'Upcoming'
+export type MilestoneState = 'Complete' | 'Overdue' | 'Upcoming' | 'Due today' | 'No due date'
 
 export interface ProgressReview {
   id: string

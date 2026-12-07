@@ -319,16 +319,14 @@
           "title": "Mark",
           "x-ms-dataverse-attribute": "shaunar_mark",
           "x-ms-dataverse-type": "DecimalType",
-          "x-ms-schema-name": "shaunar_Mark",
-          "required": true
+          "x-ms-schema-name": "shaunar_Mark"
         },
         "shaunar_markedon": {
           "type": "string",
           "title": "Marked On",
           "x-ms-dataverse-attribute": "shaunar_markedon",
           "x-ms-dataverse-type": "DateTimeType",
-          "x-ms-schema-name": "shaunar_MarkedOn",
-          "required": true
+          "x-ms-schema-name": "shaunar_MarkedOn"
         },
         "shaunar_module": {
           "type": "string",
@@ -361,6 +359,20 @@
           "x-ms-dataverse-type": "StringType",
           "x-ms-schema-name": "shaunar_SourceSystem",
           "maxLength": 80
+        },
+        "shaunar_submissiondueon": {
+          "type": "string",
+          "title": "Submission Due On",
+          "x-ms-dataverse-attribute": "shaunar_submissiondueon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "shaunar_SubmissionDueOn"
+        },
+        "shaunar_submittedon": {
+          "type": "string",
+          "title": "Submitted On",
+          "x-ms-dataverse-attribute": "shaunar_submittedon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "shaunar_SubmittedOn"
         },
         "statecode": {
           "type": "string",
@@ -463,8 +475,6 @@
         "shaunar_academicassessmentrecordid",
         "shaunar_apprentice",
         "shaunar_assessment",
-        "shaunar_mark",
-        "shaunar_markedon",
         "shaunar_module",
         "statecode"
       ]

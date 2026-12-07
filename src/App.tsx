@@ -1,4 +1,5 @@
-import { AcademicRecordsPage, AssessmentPage } from './pages/admin/AcademicRecordsPage'
+import { MilestonesPage } from './pages/admin/MilestonesPage'
+import { AddAssessmentPage, AcademicRecordsPage, AssessmentPage } from './pages/admin/AcademicRecordsPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { navigation } from './config/navigation'
 import { useProgress } from './hooks/useProgress'
@@ -90,12 +91,16 @@ export default function App({ source }: { source: AppSource }) {
           ? <ManagerProfilePage service={managerAdministration} /> : locked} />}
         {!synthetic && <Route path="admin/academic" element={academicAdministration
           ? <AcademicRecordsPage service={academicAdministration} /> : locked} />}
+        {!synthetic && <Route path="admin/academic/new" element={academicAdministration?.provisioning
+          ? <AddAssessmentPage provisioning={academicAdministration.provisioning} /> : locked} />}
         {!synthetic && <Route path="admin/academic/:id" element={academicAdministration
           ? <AssessmentPage key="detail" service={academicAdministration} /> : locked} />}
         {!synthetic && <Route path="admin/academic/:id/edit" element={academicAdministration
           ? <AssessmentPage key="edit" service={academicAdministration} edit /> : locked} />}
+        {!synthetic && <Route path="admin/deadlines" element={access?.administrator && access.milestones
+          ? <MilestonesPage service={access.milestones} /> : locked} />}
         {!synthetic && navigation.filter(({ group, path }) =>
-          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic'].includes(path),
+          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic', '/admin/deadlines'].includes(path),
         ).map(({ path, title }) => <Route path={path} key={path} element={access?.administrator
           ? <Placeholder title={title} description="This administration page is planned for a later increment." /> : locked} />)}
         <Route path="analytics" element={synthetic || access ? <Placeholder title="Analytics & reporting"

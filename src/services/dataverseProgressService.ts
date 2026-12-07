@@ -31,7 +31,7 @@ export async function readProgress(apprentice: ApprenticeProgress['apprentice'])
   const [academic, milestones, certs, assignments, schedule] = await Promise.all([
     listDataverseRows(Academic.getAll, academicColumns, filter),
     listDataverseRows(Milestones.getAll, ['shaunar_apprenticemilestoneid', '_shaunar_apprentice_value', 'shaunar_title',
-      'shaunar_category', 'shaunar_dueon', 'shaunar_completedon'], filter),
+      'shaunar_category', 'shaunar_dueon', 'shaunar_completedon', 'shaunar_description'], filter),
     listDataverseRows(Certifications.getAll, ['shaunar_certificationrecordid', '_shaunar_apprentice_value', 'shaunar_certificationname',
       'shaunar_provider', 'shaunar_certificationstatus'], filter),
     listDataverseRows(ApprenticeSkills.getAll, ['shaunar_apprenticeskillid', '_shaunar_apprentice_value', '_shaunar_skill_value',
@@ -68,7 +68,7 @@ export async function readProgress(apprentice: ApprenticeProgress['apprentice'])
     milestones: milestones.map((row) => ({
       id: guid(row.shaunar_apprenticemilestoneid), apprenticeId: apprenticeId(row._shaunar_apprentice_value),
       title: text(row.shaunar_title), category: choice(categories, row.shaunar_category),
-      dueOn: dateOnly(row.shaunar_dueon), completedOn: row.shaunar_completedon == null ? null : dateOnly(row.shaunar_completedon),
+      description: row.shaunar_description, dueOn: row.shaunar_dueon == null ? null : dateOnly(row.shaunar_dueon), completedOn: row.shaunar_completedon == null ? null : dateOnly(row.shaunar_completedon),
     })),
     certifications: certs.map((row) => ({
       id: guid(row.shaunar_certificationrecordid), apprenticeId: apprenticeId(row._shaunar_apprentice_value),

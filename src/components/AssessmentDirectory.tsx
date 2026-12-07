@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { AcademicRecord } from '../models/progress'
-import { formatDate } from '../utils/dates'
+import { formatDate, ukToday } from '../utils/dates'
+import { submissionStatus } from '../utils/assessmentSubmission'
 import { RecordTable } from './RecordTable'
 import { Status } from './Status'
 
@@ -13,6 +14,7 @@ export function AssessmentDirectory({ records, apprentices }: {
   records: readonly AcademicRecord[]
   apprentices?: readonly { id: string; name: string }[]
 }) {
+  const today = ukToday()
   const [filters, setFilters] = useState(blankFilters)
   const [sort, setSort] = useState<{ key: SortKey; direction: 'ascending' | 'descending' }>({ key: 'markedOn', direction: 'descending' })
   const names = new Map(apprentices?.map(({ id, name }) => [id, name]))
@@ -89,6 +91,13 @@ export function AssessmentDirectory({ records, apprentices }: {
         { title: 'Module', sort: sortBy('module'), cell: (row) => row.module },
         { title: 'Academic year', sort: sortBy('academicYear'), cell: (row) => row.academicYear ?? '—' },
         { title: 'Status', sort: sortBy('status'), cell: (row) => <Status tone={row.mark === null ? 'neutral' : 'green'}>{status(row)}</Status> },
+        { title: 'Submission deadline', cell: (row) => row.submissionDueOn
+          ? <time dateTime={row.submissionDueOn}>{formatDate(row.submissionDueOn)}</time> : '—' },
+        { title: 'Submission status', cell: (row) => {
+          const submission = submissionStatus(row, today)
+          return <Status tone={submission === 'Overdue' ? 'red' : submission === 'Submitted late' ? 'amber'
+            : submission === 'Submitted' ? 'green' : 'neutral'}>{submission}</Status>
+        } },
         { title: 'Marked on', sort: sortBy('markedOn'), cell: (row) => row.markedOn
           ? <time dateTime={row.markedOn}>{formatDate(row.markedOn)}</time> : '—' },
         { title: 'Mark', sort: sortBy('mark'), cell: (row) => row.mark === null ? '—' : `${row.mark}%` },

@@ -89,6 +89,8 @@ describe('Dataverse academic administration with a simulated SDK', () => {
   it('handles a legacy unmarked record without rewriting its marking fields', async () => {
     sdk.record.mockResolvedValue(ok(second))
     const original = await service.get(id(4))
+    sdk.record.mockResolvedValueOnce(ok(second)).mockResolvedValueOnce(ok(second))
+      .mockResolvedValueOnce(ok({ ...second, shaunar_modulecredits: 0 }))
     await service.update?.(original, { ...assessmentForm(original), moduleCredits: '0' })
     expect(sdk.update).toHaveBeenCalledExactlyOnceWith(id(4), { shaunar_modulecredits: 0 })
   })
@@ -99,6 +101,8 @@ describe('Dataverse academic administration with a simulated SDK', () => {
     await expect(service.update?.(original, { ...assessmentForm(original), assessment: '  DESIGN   review  ' }))
       .rejects.toThrow('already has an assessment')
     expect(sdk.update).not.toHaveBeenCalled()
+    sdk.record.mockResolvedValueOnce(ok(first)).mockResolvedValueOnce(ok(first))
+      .mockResolvedValueOnce(ok({ ...first, shaunar_assessment: 'Design review', shaunar_assessmentattempt: 2 }))
     await service.update?.(original, { ...assessmentForm(original), assessment: 'Design review', assessmentAttempt: '2' })
     expect(sdk.update).toHaveBeenCalledExactlyOnceWith(id(3), { shaunar_assessment: 'Design review', shaunar_assessmentattempt: 2 })
   })
@@ -111,6 +115,24 @@ describe('Dataverse academic administration with a simulated SDK', () => {
     sdk.record.mockResolvedValueOnce(ok(first)).mockResolvedValueOnce(ok({ ...first, versionnumber: 11 }))
     await expect(service.update?.(original, changes)).rejects.toThrow('changed while')
     expect(sdk.update).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { label: 'an unchanged mark', row: first },
+    { label: 'unexpected ownership', row: { ...first, shaunar_mark: 66, _ownerid_value: id(99) } },
+    { label: 'a different apprentice', row: { ...first, shaunar_mark: 66, _shaunar_apprentice_value: id(99) } },
+  ])('does not confirm a successful update with $label', async ({ row }) => {
+    const original = await service.get(id(3))
+    sdk.record.mockResolvedValueOnce(ok(first)).mockResolvedValueOnce(ok(first)).mockResolvedValueOnce(ok(row))
+    await expect(service.update?.(original, { ...assessmentForm(original), mark: '66' })).rejects.toThrow('did not confirm')
+    expect(sdk.update).toHaveBeenCalledExactlyOnceWith(id(3), { shaunar_mark: 66 })
+  })
+
+  it('does not retry a write when post-update verification cannot reach Dataverse', async () => {
+    const original = await service.get(id(3))
+    sdk.record.mockResolvedValueOnce(ok(first)).mockResolvedValueOnce(ok(first)).mockRejectedValueOnce(new Error('Offline'))
+    await expect(service.update?.(original, { ...assessmentForm(original), mark: '66' })).rejects.toThrow('Offline')
+    expect(sdk.update).toHaveBeenCalledTimes(1)
   })
 
   it('surfaces Dataverse write denial even when editing appears available', async () => {

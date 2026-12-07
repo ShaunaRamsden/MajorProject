@@ -96,6 +96,7 @@ export function Workspace({ identity, load, administration = false, managerDrill
           { title: 'Average mark', cell: (row) => displayAverage(row.average) },
           { title: 'Upcoming', cell: (row) => row.upcoming },
           { title: 'Overdue', cell: (row) => row.overdue },
+          { title: 'Completed milestones', cell: (row) => row.completedMilestones ?? '—' },
           { title: 'Certifications achieved', cell: (row) => `${row.achieved} / ${row.certifications}` },
           { title: 'Skills evidenced', cell: (row) => `${row.evidenced} / ${row.skills}` },
           ...(administration ? [{

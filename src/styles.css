@@ -1,6 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-inline-size: 280px; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 svg { flex: none; vertical-align: middle; }
 a { color: inherit; }
@@ -370,7 +370,7 @@ a.metric:hover { border-color: var(--link); background: var(--selected); }
 .page-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1rem; }
 .filter-bar label { display: grid; gap: .375rem; min-inline-size: 0; max-inline-size: 100%; font-size: .875rem; font-weight: 700; }
-:is(.filter-bar, .admin-fields) :is(input, select) {
+:is(.filter-bar, .admin-fields) :is(input, select, textarea) {
   min-inline-size: 0;
   min-block-size: 2.625rem;
   max-inline-size: 100%;
@@ -613,3 +613,15 @@ p.field-error { background: var(--error-bg); }
 .topbar-branded :is(.theme-toggle, .mobile-toggle):hover { background: rgb(0 0 0 / 38%); }
 .topbar-branded :is(.header-user, .breadcrumbs) { border-color: var(--header-divider); }
 .topbar-branded .compact-brand .brand-image { background: var(--card); border-radius: .25rem; }
+
+.calendar-month { margin-block: 1rem .625rem; font-weight: 700; }
+.milestone-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; max-inline-size: 38rem; margin-block-end: 1rem; }
+.milestone-calendar > span { text-align: center; font-size: .75rem; color: var(--muted); }
+.calendar-day { display: grid; place-items: center; gap: .15rem; min-block-size: 2.5rem; padding: .25rem; border: 1px solid var(--border);
+  border-radius: .375rem; background: var(--card); color: var(--ink); font-size: .875rem; }
+.calendar-day[data-other-month="true"] { color: var(--muted); }
+.calendar-day[aria-pressed="true"], .admin-actions button[aria-pressed="true"] { background: var(--selected); color: var(--selected-ink); }
+.calendar-day[aria-current="date"] { border-color: var(--focus); font-weight: 700; }
+.calendar-milestone-dot { display: inline-block; inline-size: .375rem; block-size: .375rem; border-radius: 50%; background: currentColor; }
+.calendar-key { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
+button.text-link { background: transparent; border: 0; padding: 0; text-align: start; cursor: pointer; }

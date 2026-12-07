@@ -25,7 +25,7 @@ describe('apprentice metrics', () => {
     ]
 
     expect(summariseProgress({ ...demo, milestones }, today)).toMatchObject({ due: 2, overdue: 1 })
-    expect(milestoneStatus({ ...milestone, dueOn: today }, today)).toBe('Upcoming')
+    expect(milestoneStatus({ ...milestone, dueOn: today }, today)).toBe('Due today')
     expect(milestoneStatus({ ...milestone, dueOn: shiftDays(today, -1), completedOn: today }, today)).toBe('Complete')
   })
 

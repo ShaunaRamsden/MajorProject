@@ -42,7 +42,11 @@ export function ManagerAssignmentEditor({ directory, change, onVerified, onRefre
     event.preventDefault()
     setNotice('')
     setFailure(undefined)
-    const proposed = planAssignment(directory, apprenticeId, managerId || null, crypto.randomUUID())
+    if (!managerId) {
+      setNotice('Select a manager or choose to remove the existing assignment.')
+      return
+    }
+    const proposed = planAssignment(directory, apprenticeId, managerId === 'remove-assignment' ? null : managerId, crypto.randomUUID())
     if ('error' in proposed) setNotice(proposed.error)
     else setCommand(proposed)
   }
@@ -66,6 +70,7 @@ export function ManagerAssignmentEditor({ directory, change, onVerified, onRefre
     if (failure) onRefresh()
   }
 
+  const canRemove = directory.apprentices.some((row) => row.id === apprenticeId && row.state === 'assigned')
   const apprentice = directory.apprentices.find((row) => row.id === command?.apprenticeId)
   const previous = directory.managers.find((row) => row.id === command?.previousManagerId)
   const target = directory.managers.find((row) => row.id === command?.managerId)
@@ -74,13 +79,14 @@ export function ManagerAssignmentEditor({ directory, change, onVerified, onRefre
   return (
     <Panel title="Change manager assignment">
       <form className="filter-bar" onSubmit={prepare}>
-        <label>Apprentice<select required value={apprenticeId} onChange={(event) => setApprenticeId(event.target.value)}>
+        <label>Apprentice<select required value={apprenticeId} onChange={(event) => { setApprenticeId(event.target.value); setManagerId('') }}>
           <option value="">Select apprentice</option>
           {directory.apprentices.filter((row) => row.active && row.state !== 'review' && row.revision).map((row) =>
             <option key={row.id} value={row.id}>{row.name} ({row.reference})</option>)}
         </select></label>
         <label>Manager<select value={managerId} onChange={(event) => setManagerId(event.target.value)}>
-          <option value="">Remove existing assignment</option>
+          <option value="">Select a manager</option>
+          {canRemove && <option value="remove-assignment">Remove existing assignment</option>}
           {directory.managers.filter((manager) => manager.eligible).map((manager) =>
             <option key={manager.id} value={manager.id}>{manager.name}</option>)}
         </select></label>

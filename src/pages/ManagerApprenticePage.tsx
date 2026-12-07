@@ -1,3 +1,5 @@
+import { MilestoneWorkspace } from '../components/MilestoneWorkspace'
+import { ukToday } from '../utils/dates'
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApprenticeProgressOverview } from '../components/ApprenticeProgressOverview'
@@ -17,6 +19,7 @@ export function ManagerApprenticePage({ read }: { read: (id: string) => Promise<
       <div className="admin-actions"><Link className="text-link" to="/manager">Back to manager dashboard</Link></div>
       <PageHeading title={progress.apprentice.fullName} description={progress.apprentice.programme} />
       <ApprenticeProgressOverview progress={progress} includeAcademicRecords />
+      <MilestoneWorkspace records={progress.milestones} today={ukToday()} />
     </div>
   )
 }

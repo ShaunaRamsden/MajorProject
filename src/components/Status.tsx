@@ -9,6 +9,6 @@ export function Status({ children, tone = 'neutral' }: {
 }
 
 export function MilestoneStatus({ status }: { status: MilestoneState }) {
-  const tone = { Overdue: 'red', Upcoming: 'amber', Complete: 'green' } as const
+  const tone = { Overdue: 'red', Upcoming: 'amber', Complete: 'green', 'Due today': 'amber', 'No due date': 'neutral' } as const
   return <Status tone={tone[status]}>{status}</Status>
 }

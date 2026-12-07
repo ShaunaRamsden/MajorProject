@@ -1,3 +1,5 @@
+import { formatDate, ukToday } from '../utils/dates'
+import { RecordTable } from './RecordTable'
 import { useState } from 'react'
 import type { AcademicRecord } from '../models/progress'
 import { academicSummary, hasDatedMark } from '../utils/progress'
@@ -13,6 +15,11 @@ export function AcademicAssessmentOverview({ records, manager = false }: {
 }) {
   const [module, setModule] = useState('')
   const summary = academicSummary(records)
+  const today = ukToday()
+  const upcoming = records.flatMap((record) => {
+    const date = record.submissionDueOn
+    return date && !record.submittedOn && date >= today ? [{ ...record, date }] : []
+  }).sort((first, second) => first.date.localeCompare(second.date))
   const byModule = new Map<string, AcademicRecord[]>()
   for (const record of records.filter(hasDatedMark)) {
     const entries = byModule.get(record.module) ?? []
@@ -29,6 +36,10 @@ export function AcademicAssessmentOverview({ records, manager = false }: {
       <Panel title="Academic performance" description={summary.average === null
         ? 'No marked assessments' : `Individual average of ${summary.average}% across ${summary.marked} marked assessments`}>
         <p>{averageMethod}</p>
+        <dl className="profile-details">
+          <div><dt>Marked assessments</dt><dd>{summary.marked}</dd></div>
+          <div><dt>Unmarked assessments</dt><dd>{summary.pending}</dd></div>
+        </dl>
         {selected ? (
           <>
             <div className="filter-bar">
@@ -47,7 +58,12 @@ export function AcademicAssessmentOverview({ records, manager = false }: {
             : 'Every available assessment has a recorded mark.'}</p>}
       </Panel>
       <Panel title="Upcoming submission deadlines">
-        <p className="empty-copy">Assessment submission dates are unavailable in the academic records. Academic milestones are listed separately.</p>
+        {upcoming.length ? <RecordTable label="Upcoming submission deadlines" rows={upcoming} columns={[
+          { title: 'Assessment', cell: (row) => row.assessment },
+          { title: 'Module', cell: (row) => row.module },
+          { title: 'Due date', cell: (row) => <time dateTime={row.date}>{formatDate(row.date)}</time> },
+        ]} empty="No upcoming assessment submission deadlines are recorded." /> :
+          <p className="empty-copy">No upcoming assessment submission deadlines are recorded.</p>}
       </Panel>
       <Panel title="Assessment records">
         <AssessmentDirectory records={records} />

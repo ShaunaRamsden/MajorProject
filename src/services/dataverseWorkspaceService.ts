@@ -1,3 +1,4 @@
+import { dataverseMilestoneAdministration } from './dataverseMilestoneAdministration'
 import { loadAccountPhoto } from './accountPhoto'
 import { createAcademicAdministration } from './dataverseAcademicAdministration'
 import { getContext } from '@microsoft/power-apps/app'
@@ -34,6 +35,7 @@ async function checkAdministration(userId: string) {
     canAdminister: ['Write', 'Share', 'Assign'].every((operation) => globalPrivileges.has(`prv${operation}shaunar_Apprentice`)),
     canReadAcademic: effectivePrivileges.has('prvReadshaunar_AcademicAssessmentRecord'),
     canEditAcademic: globalPrivileges.has('prvWriteshaunar_AcademicAssessmentRecord'),
+    canReadMilestones: effectivePrivileges.has('prvReadshaunar_ApprenticeMilestone'),
     canOnboard: ['prvCreateshaunar_Apprentice', 'prvAppendshaunar_Apprentice', 'prvReadUser', 'prvAppendToUser']
       .every((name) => effectivePrivileges.has(name)),
   }
@@ -61,7 +63,7 @@ export const dataverseWorkspaceService: WorkspaceService = {
       const userId = guid(caller.data?.UserId)
       if (user.systemUserId && guid(user.systemUserId) !== userId) return { kind: 'denied' }
 
-      const [profiles, { canAdminister, canOnboard, canReadAcademic, canEditAcademic }] = await Promise.all([
+      const [profiles, { canAdminister, canOnboard, canReadAcademic, canEditAcademic, canReadMilestones }] = await Promise.all([
         readProfiles(),
         checkAdministration(userId),
       ])
@@ -88,6 +90,7 @@ export const dataverseWorkspaceService: WorkspaceService = {
         administrator: canAdminister ? async () => readCohort(await readProfiles(), true) : undefined,
         apprentices: canAdminister ? createApprenticeAdministration(canOnboard) : undefined,
         managers: canAdminister ? dataverseManagerAdministration : undefined,
+        milestones: canAdminister && canReadMilestones ? dataverseMilestoneAdministration : undefined,
         academic: canAdminister && canReadAcademic ? createAcademicAdministration(canEditAcademic) : undefined,
       }
     } catch (error) {

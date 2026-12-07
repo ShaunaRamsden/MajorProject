@@ -5,13 +5,14 @@ import { dateOnly } from '../services/dataverseReads'
 export function assessmentForm(record: AcademicRecord): AssessmentForm {
   return {
     assessment: record.assessment, module: record.module, academicYear: record.academicYear ?? '',
+    submissionDueOn: record.submissionDueOn ?? '', submittedOn: record.submittedOn ?? '',
     markedOn: record.markedOn ?? '', mark: record.mark?.toString() ?? '',
     moduleCredits: record.moduleCredits?.toString() ?? '', assessmentWeighting: record.assessmentWeighting?.toString() ?? '',
     assessmentAttempt: record.assessmentAttempt?.toString() ?? '',
   }
 }
 
-export function validateAssessment(form: AssessmentForm, original: AcademicRecord) {
+export function validateAssessment(form: AssessmentForm, original: AcademicRecord, secure = false) {
   const errors: Partial<AssessmentForm> = {}
   const assessment = form.assessment.trim()
   const module = form.module.trim()
@@ -23,11 +24,14 @@ export function validateAssessment(form: AssessmentForm, original: AcademicRecor
   if (academicYear && (!year || (Number(year[1]) + 1) % 100 !== Number(year[2]))) {
     errors.academicYear = 'Enter consecutive academic years in YYYY/YY format, for example 2026/27.'
   }
-  if (markedOn) {
+  const submissionDueOn = form.submissionDueOn.trim() || null
+  const submittedOn = form.submittedOn.trim() || null
+  for (const [field, value] of [['markedOn', markedOn], ['submissionDueOn', submissionDueOn], ['submittedOn', submittedOn]] as const) {
+    if (!value) continue
     try {
-      if (dateOnly(markedOn) !== markedOn || markedOn < '1753-01-01') throw new Error()
+      if (dateOnly(value) !== value || value < '1753-01-01') throw new Error()
     } catch {
-      errors.markedOn = 'Enter a valid calendar date on or after 1 January 1753.'
+      errors[field] = 'Enter a valid calendar date on or after 1 January 1753.'
     }
   }
   function numeric(field: 'mark' | 'moduleCredits' | 'assessmentWeighting' | 'assessmentAttempt', minimum: number,
@@ -44,9 +48,9 @@ export function validateAssessment(form: AssessmentForm, original: AcademicRecor
   const moduleCredits = numeric('moduleCredits', 0, 2147483647, true, 'Enter a whole number of credits from 0 to 2,147,483,647.')
   const assessmentAttempt = numeric('assessmentAttempt', 1, 2147483647, true, 'Enter a whole attempt number from 1 to 2,147,483,647.')
   const markingChanged = mark !== original.mark || markedOn !== original.markedOn
-  if (markingChanged && mark === null) errors.mark = 'The current Dataverse schema requires a mark when recording marking details.'
-  if (markingChanged && markedOn === null) errors.markedOn = 'Enter the date this assessment was marked.'
-  return { errors, fields: { assessment, module, academicYear, mark, markedOn, moduleCredits, assessmentWeighting, assessmentAttempt } }
+  if ((secure ? markedOn !== null : markingChanged) && mark === null) errors.mark = 'Enter a mark and marking date together.'
+  if ((secure ? mark !== null : markingChanged) && markedOn === null) errors.markedOn = 'Enter the date this assessment was marked.'
+  return { errors, fields: { assessment, module, academicYear, mark, markedOn, submissionDueOn, submittedOn, moduleCredits, assessmentWeighting, assessmentAttempt } }
 }
 
 export function assessmentIdentity(record: Pick<AcademicRecord, 'module' | 'assessment' | 'academicYear' | 'assessmentAttempt'>) {

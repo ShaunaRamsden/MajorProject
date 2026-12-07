@@ -23,7 +23,7 @@ export function ApprenticeProgressOverview({ progress, includeAcademicRecords = 
       <Panel title="Open milestones">
         <RecordTable label="Open milestones" rows={summary.openMilestones} columns={[
           { title: 'Milestone', cell: (row) => row.title },
-          { title: 'Due date', cell: (row) => <time dateTime={row.dueOn}>{formatDate(row.dueOn)}</time> },
+          { title: 'Due date', cell: (row) => row.dueOn ? <time dateTime={row.dueOn}>{formatDate(row.dueOn)}</time> : 'No due date' },
           { title: 'Status', cell: (row) => <MilestoneStatus status={milestoneStatus(row, today)} /> },
         ]} empty="No open milestones." />
       </Panel>

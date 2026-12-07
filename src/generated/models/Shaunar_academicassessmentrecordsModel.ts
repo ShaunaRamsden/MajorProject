@@ -22,12 +22,14 @@ export interface Shaunar_academicassessmentrecordsBase {
   shaunar_assessment: string;
   shaunar_assessmentattempt?: number;
   shaunar_assessmentweighting?: number;
-  shaunar_mark: number;
-  shaunar_markedon: string;
+  shaunar_mark?: number;
+  shaunar_markedon?: string;
   shaunar_module: string;
   shaunar_modulecredits?: number;
   shaunar_sourcerecordreference?: string;
   shaunar_sourcesystem?: string;
+  shaunar_submissiondueon?: string;
+  shaunar_submittedon?: string;
   statecode: Shaunar_academicassessmentrecordsstatecode;
   statuscode?: Shaunar_academicassessmentrecordsstatuscode;
   timezoneruleversionnumber?: number;
