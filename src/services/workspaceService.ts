@@ -1,5 +1,7 @@
 import type { ProgressService } from './progressService'
 import type { ApprenticeAdministration } from './apprenticeAdministration'
+import type { ApprenticeProgress } from '../models/progress'
+import type { ManagerAdministration } from './managerAdministration'
 
 export interface SignedInProfile {
   fullName: string
@@ -35,8 +37,10 @@ export type WorkspaceResult =
       identity: SignedInProfile
       personal?: ProgressService
       manager?: OverviewLoader
+      managerProfile?: (id: string) => Promise<ApprenticeProgress>
       administrator?: OverviewLoader
       apprentices?: ApprenticeAdministration
+      managers?: ManagerAdministration
     }
   | { kind: 'denied' }
 

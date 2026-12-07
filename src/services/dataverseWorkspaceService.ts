@@ -4,6 +4,8 @@ import { Shaunar_apprenticesService as Apprentices } from '../generated/services
 import { WhoAmIService } from '../generated/services/WhoAmIService'
 import { readCohort } from './dataverseCohort'
 import { createApprenticeAdministration } from './dataverseApprenticeAdministration'
+import { dataverseManagerAdministration } from './dataverseManagerAdministration'
+import { readManagerProgress } from './dataverseManagerProgress'
 import { readPersonalProgress } from './dataverseProgressService'
 import { denied, guid, listDataverseRows, text } from './dataverseReads'
 import type { WorkspaceService } from './workspaceService'
@@ -62,15 +64,21 @@ export const dataverseWorkspaceService: WorkspaceService = {
       const personalProfiles = profiles.filter((profile) => profile.userId === userId)
       if (personalProfiles.length > 1) throw new Error('Multiple Dataverse profiles match the signed-in user.')
       const otherProfiles = profiles.filter((profile) => profile.userId !== userId)
+      const loadManagerProfiles = async () => (await readProfiles()).filter((profile) => profile.userId !== userId)
       if (!canAdminister && !personalProfiles.length && !otherProfiles.length) return { kind: 'denied' }
 
       return {
         kind: 'ready',
         identity: { fullName, firstName: fullName.split(/\s+/)[0] ?? fullName },
         personal: personalProfiles.length ? { getCurrentProgress: () => readPersonalProgress(userId) } : undefined,
-        manager: otherProfiles.length ? () => readCohort(otherProfiles, false) : undefined,
+        manager: otherProfiles.length ? async () => readCohort(await loadManagerProfiles(), false) : undefined,
+        managerProfile: otherProfiles.length ? async (id) => {
+          const currentProfiles = await loadManagerProfiles()
+          return readManagerProgress(id, new Set(currentProfiles.map((profile) => profile.id)), userId)
+        } : undefined,
         administrator: canAdminister ? async () => readCohort(await readProfiles(), true) : undefined,
         apprentices: canAdminister ? createApprenticeAdministration(canOnboard) : undefined,
+        managers: canAdminister ? dataverseManagerAdministration : undefined,
       }
     } catch (error) {
       if (denied(error)) return { kind: 'denied' }

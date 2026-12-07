@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Award, CalendarDays, CalendarX, GraduationCap, ListChecks, Users } from 'lucide-react'
 import { PageHeading } from '../components/PageHeading'
 import { Panel } from '../components/Panel'
@@ -27,13 +28,15 @@ function displayAverage(average: number | null) {
   return average === null ? '—' : `${average}%`
 }
 
-export function Workspace({ identity, load, administration = false }: {
+export function Workspace({ identity, load, administration = false, managerDrilldown = false }: {
   identity: SignedInProfile
   load: OverviewLoader
   administration?: boolean
+  managerDrilldown?: boolean
 }) {
   const [result, setResult] = useState<CohortOverview | 'loading' | 'error' | 'denied'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [search, setSearch] = useState('')
   useEffect(() => {
     let current = true
     void load().then(
@@ -49,6 +52,9 @@ export function Workspace({ identity, load, administration = false }: {
   }} />
 
   const { apprentices, assessments, average, assignmentsUnavailable } = result
+  const term = search.trim().toLocaleLowerCase('en-GB')
+  const visibleApprentices = apprentices.filter((row) => !managerDrilldown ||
+    `${row.name} ${row.programme}`.toLocaleLowerCase('en-GB').includes(term))
   const totals = apprentices.reduce((summary, row) => ({
     upcoming: summary.upcoming + row.upcoming, overdue: summary.overdue + row.overdue,
     achieved: summary.achieved + row.achieved, certifications: summary.certifications + row.certifications,
@@ -80,11 +86,15 @@ export function Workspace({ identity, load, administration = false }: {
           </article>
         ))}
       </section>
-      <Panel title="Apprentice overview" description={administration ? 'Manager names reflect direct Dataverse shares to users with the APSI Manager role.' : undefined}
+      <Panel title={managerDrilldown ? 'Apprentice directory' : 'Apprentice overview'} description={administration ? 'Manager names reflect direct Dataverse shares to users with the APSI Manager role.' : undefined}
         link={administration ? { to: '/admin/apprentices', label: 'Manage apprentices' } : undefined}>
         {assignmentsUnavailable && <p className="empty-copy" role="status">Manager assignments could not be verified.</p>}
-        <RecordTable label="Apprentice overview" rows={apprentices} columns={[
-          { title: 'Apprentice', cell: (row) => row.name },
+        {managerDrilldown && <div className="filter-bar">
+          <label>Search apprentices<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        </div>}
+        <RecordTable label={managerDrilldown ? 'Apprentice directory' : 'Apprentice overview'} rows={visibleApprentices} columns={[
+          { title: 'Apprentice', cell: (row) => managerDrilldown
+            ? <Link className="text-link" to={`/manager/apprentices/${row.id}`}>{row.name}</Link> : row.name },
           { title: 'Programme', cell: (row) => row.programme },
           { title: 'Average mark', cell: (row) => displayAverage(row.average) },
           { title: 'Upcoming', cell: (row) => row.upcoming },
@@ -96,7 +106,7 @@ export function Workspace({ identity, load, administration = false }: {
             cell: (row: CohortOverview['apprentices'][number]) =>
               row.managers?.length ? row.managers.join(', ') : assignmentsUnavailable ? 'Unavailable' : 'No direct share',
           }] : []),
-        ]} empty="No apprentice profiles are available." />
+        ]} empty={term ? 'No apprentices match your search.' : 'No apprentice profiles are available.'} />
       </Panel>
     </>
   )

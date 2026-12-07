@@ -1,6 +1,6 @@
-import { RetrieveSharedPrincipalsAndAccessService as Shares } from '../generated/services/RetrieveSharedPrincipalsAndAccessService'
 import { SystemusersService as Users } from '../generated/services/SystemusersService'
 import { guid, listDataverseRows, text } from './dataverseReads'
+import { readDirectUserShares } from './dataverseRecordShares'
 
 interface SharedUser {
   systemuserid: string
@@ -13,21 +13,9 @@ export async function readManagerAssignments(apprenticeIds: string[]) {
   const sharesByApprentice = new Map<string, string[]>()
   for (let offset = 0; offset < apprenticeIds.length; offset += 6) {
     await Promise.all(apprenticeIds.slice(offset, offset + 6).map(async (id) => {
-      const target = { '@odata.id': `shaunar_apprentices(${id})` }
-      // SDK 1.6 serialises this object-typed OData query parameter with String(value).
-      const reference = { ...target, toString: () => JSON.stringify(target) }
-      const result = await Shares.RetrieveSharedPrincipalsAndAccess(reference)
-      if (!result.success) throw result.error ?? new Error('Dataverse share lookup failed.')
-      const shares = result.data?.PrincipalAccesses
-      if (!Array.isArray(shares)) throw new Error('Invalid Dataverse share response.')
-      const userIds = new Set<string>()
-      for (const share of shares as { Principal?: Record<string, unknown>; AccessMask?: string }[]) {
-        if (share.Principal?.['@odata.type'] === '#Microsoft.Dynamics.CRM.systemuser' &&
-            share.AccessMask?.split(',').some((right) => right.trim() === 'ReadAccess')) {
-          userIds.add(guid(share.Principal.systemuserid ?? share.Principal.ownerid))
-        }
-      }
-      sharesByApprentice.set(id, [...userIds])
+      const shares = await readDirectUserShares('shaunar_apprentices', id)
+      const userIds = shares.filter(({ rights }) => rights.includes('ReadAccess')).map(({ id }) => id)
+      sharesByApprentice.set(id, [...new Set(userIds)])
     }))
   }
 

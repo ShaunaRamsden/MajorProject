@@ -547,3 +547,15 @@ table time { white-space: nowrap; }
 }
 .profile-details dt { color: var(--muted); font-size: .875rem; }
 .profile-details dd { margin-inline-start: 0; margin-block-start: .25rem; overflow-wrap: anywhere; }
+
+.assignment-dialog {
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  padding: 1.25rem;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.assignment-dialog::backdrop { background: rgb(8 25 31 / 65%); }
+.assignment-dialog p { margin-block-start: .75rem; }

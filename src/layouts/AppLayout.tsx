@@ -5,6 +5,7 @@ import { navigation } from '../config/navigation'
 import { formatDate } from '../utils/dates'
 
 const themeKey = 'apsi-theme'
+const parentRoutes = new Set(['/admin/apprentices', '/admin/managers', '/manager'])
 
 function readTheme() {
   try {
@@ -37,7 +38,7 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
   }
   const { pathname } = useLocation()
   const activeRoute = navigation.find((item) => item.path === pathname) ??
-    navigation.find((item) => item.path === '/admin/apprentices' && pathname.startsWith(`${item.path}/`))
+    navigation.find((item) => parentRoutes.has(item.path) && pathname.startsWith(`${item.path}/`))
   const main = useRef<HTMLElement>(null)
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const previousPath = useRef(pathname)
@@ -92,7 +93,7 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
             return links.length > 0 && <div className="nav-group" key={group} role="group" aria-label={group}>
               <p className="nav-heading" aria-hidden="true">{group}</p>
               {links.map(({ path, label, icon: Icon }) => (
-                <NavLink key={path} to={path} end={path !== '/admin/apprentices'} aria-label={label} title={collapsed ? label : undefined}
+                <NavLink key={path} to={path} end={!parentRoutes.has(path)} aria-label={label} title={collapsed ? label : undefined}
                   onClick={() => {
                     if (open) {
                       setOpen(false)
