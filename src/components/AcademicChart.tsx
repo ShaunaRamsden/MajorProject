@@ -29,6 +29,9 @@ export function AcademicChart({ records }: { records: readonly AcademicRecord[] 
           </li>
         ))}
       </ol>
+      <div className="chart-legend">
+        {recent.length > 1 && <span>Earlier marks</span>}<span>Latest mark</span>
+      </div>
     </figure>
   )
 }

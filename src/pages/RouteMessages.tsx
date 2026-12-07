@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { Link } from 'react-router-dom'
 import { PageHeading } from '../components/PageHeading'
 
@@ -22,8 +23,9 @@ export function ProgressMessage({ kind, retry }: {
   }
 
   return (
-    <div className="panel state-panel">
+    <div className="panel state-panel" data-state={kind}>
       <div role={kind === 'error' ? 'alert' : 'status'}><PageHeading {...messages[kind]} /></div>
+      {kind === 'loading' && <LoadingSkeleton />}
       {kind === 'error' && <button className="primary-button" type="button" onClick={retry}>Try again</button>}
     </div>
   )

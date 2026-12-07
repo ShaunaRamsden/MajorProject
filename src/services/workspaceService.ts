@@ -7,6 +7,7 @@ import type { ManagerAdministration } from './managerAdministration'
 export interface SignedInProfile {
   fullName: string
   firstName: string
+  loadPhoto?: () => Promise<Blob | undefined>
 }
 
 export interface CohortApprentice {

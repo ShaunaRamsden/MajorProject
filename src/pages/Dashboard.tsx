@@ -1,3 +1,4 @@
+import { DashboardBanner } from '../components/DashboardBanner'
 import { ArrowRight, Award, CalendarDays, CalendarRange, GraduationCap, ListChecks } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AcademicChart } from '../components/AcademicChart'
@@ -32,14 +33,8 @@ export function Dashboard({ progress, today, firstName }: { progress: Apprentice
 
   return (
     <>
-      <section className="welcome" aria-labelledby="welcome-title">
-        <div className="welcome-copy">
-          <p>Level {apprentice.level} · {apprentice.programme}</p>
-          <h1 id="welcome-title">Welcome back, {firstName ?? apprentice.preferredName}</h1>
-          <p>See how you’re progressing and what’s coming up next.</p>
-        </div>
-        <div className="welcome-art" aria-hidden="true"><span /><span /><span /><span /></div>
-      </section>
+      <DashboardBanner label={`Level ${apprentice.level} · ${apprentice.programme}`}
+        name={firstName ?? apprentice.preferredName} description="See how you’re progressing and what’s coming up next." />
 
       <section className="metric-grid" aria-label="Apprenticeship at a glance">
         {metrics.map(({ title, value, detail, icon: Icon, colour, to }) => (

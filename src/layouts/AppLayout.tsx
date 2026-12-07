@@ -1,7 +1,10 @@
-import { CalendarDays, Menu, Moon, PanelLeftClose, PanelLeftOpen, Route, Sun, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import branding from 'virtual:apsi-brand'
+import { CalendarDays, ChevronRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { navigation } from '../config/navigation'
+import { BrandLogo } from '../components/BrandLogo'
+import { ProfileAvatar } from '../components/ProfileAvatar'
 import { formatDate } from '../utils/dates'
 
 const themeKey = 'apsi-theme'
@@ -15,11 +18,13 @@ function readTheme() {
   }
 }
 
-export function AppLayout({ displayName, today, dataSource, connected, visibleNavigation }: {
+export function AppLayout({ displayName, loadPhoto, today, dataSource, connected, visibleNavigation, roles }: {
   displayName?: string
+  loadPhoto?: () => Promise<Blob | undefined>
   today?: string
   dataSource: 'synthetic' | 'dataverse'
   connected: boolean
+  roles: readonly ('Administrator' | 'Manager' | 'Apprentice')[]
   visibleNavigation: readonly (typeof navigation)[number][]
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -39,16 +44,26 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
   const { pathname } = useLocation()
   const activeRoute = navigation.find((item) => item.path === pathname) ??
     navigation.find((item) => parentRoutes.has(item.path) && pathname.startsWith(`${item.path}/`))
+  const routeLabel = activeRoute?.label ?? (pathname === '/access-denied' ? 'Access denied' : pathname === '/' ? 'Overview' : 'Page not found')
+  const nested = activeRoute && activeRoute.path !== pathname
+  const detailLabel = pathname.endsWith('/edit') ? 'Edit' : pathname.endsWith('/new') ? 'Add' : 'Details'
+  const routeRole = activeRoute?.group === 'Administration' ? 'Administrator'
+    : activeRoute?.path === '/manager' ? 'Manager' : activeRoute?.group === 'My progress' ? 'Apprentice' : undefined
+  const role = routeRole && roles.includes(routeRole) ? routeRole : roles[0]
   const main = useRef<HTMLElement>(null)
+  const sidebarNav = useRef<HTMLElement>(null)
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const previousPath = useRef(pathname)
-  const initials = displayName?.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]?.toLocaleUpperCase('en-GB')).join('')
 
   useEffect(() => {
-    document.title = `${activeRoute?.title ?? 'Page not found'} | APSI`
+    document.title = `${activeRoute?.title ?? routeLabel} | APSI`
     if (previousPath.current !== pathname) main.current?.focus()
     previousPath.current = pathname
-  }, [activeRoute, pathname])
+  }, [activeRoute, pathname, routeLabel])
+
+  useEffect(() => {
+    if (open) sidebarNav.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+  }, [open])
 
   return (
     <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`} data-theme={theme}>
@@ -56,14 +71,24 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
         event.preventDefault()
         main.current?.focus()
       }}>Skip to main content</a>
-      <header className="topbar">
+      <header className={branding.header ? 'topbar topbar-branded' : 'topbar'}
+        style={branding.header ? { '--header-art': `url("${branding.header}")` } as CSSProperties : undefined}>
         <div className="topbar-location">
           <button type="button" ref={mobileToggle} className="mobile-toggle" aria-controls="app-sidebar"
             aria-expanded={open} aria-label={open ? 'Close navigation' : 'Open navigation'}
             onClick={() => setOpen(!open)}>
             {open ? <X size={21} /> : <Menu size={21} />}
           </button>
-          <span>{activeRoute?.label ?? 'Page not found'}</span>
+          <div className="compact-brand"><BrandLogo dark={dark} /></div>
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
+            <ol role="list">
+              <li>{activeRoute?.group ?? 'Workspace'}</li>
+              <li><ChevronRight size={14} aria-hidden="true" />{nested
+                ? <Link to={activeRoute.path} aria-label={`Back to ${routeLabel}`}>{routeLabel}</Link> : <span aria-current="page">{routeLabel}</span>}</li>
+              {nested && <li><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">{detailLabel}</span></li>}
+            </ol>
+            {role && <span className="compact-role">{role}</span>}
+          </nav>
         </div>
         <div className="topbar-actions">
           {today && <div className="header-date"><CalendarDays size={16} aria-hidden="true" /><time dateTime={today}>{formatDate(today)}</time></div>}
@@ -72,8 +97,11 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
             {dark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
           </button>
           {(dataSource === 'synthetic' || connected) &&
-            <span className="demo-label" role={connected ? 'status' : undefined}><span aria-hidden="true" />{dataSource === 'synthetic' ? 'Demo data' : 'Dataverse'}</span>}
-          {initials && <div className="avatar" aria-label={displayName} role="img" title={displayName}>{initials}</div>}
+            <span className="demo-label" data-demo={dataSource === 'synthetic' ? '' : undefined} role={connected ? 'status' : undefined}><span aria-hidden="true" />{dataSource === 'synthetic' ? 'Demo data' : 'Dataverse'}</span>}
+          {displayName && <div className="header-user">
+            <div className="user-details"><strong>{displayName}</strong>{role && <span>{role}</span>}</div>
+            <ProfileAvatar displayName={displayName} loadPhoto={loadPhoto} />
+          </div>}
         </div>
       </header>
       <aside id="app-sidebar" className={`sidebar${open ? ' sidebar-open' : ''}`}
@@ -83,11 +111,8 @@ export function AppLayout({ displayName, today, dataSource, connected, visibleNa
             mobileToggle.current?.focus()
           }
         }}>
-        <div className="brand">
-          <span className="brand-icon" aria-hidden="true"><Route size={22} /></span>
-          <div className="sidebar-label"><strong>APSI</strong><span>Apprenticeship workspace</span></div>
-        </div>
-        <nav aria-label="Main navigation">
+        <BrandLogo dark={dark} collapsed={collapsed} />
+        <nav aria-label="Main navigation" ref={sidebarNav}>
           {(['My progress', 'Workspace', 'Administration'] as const).map((group) => {
             const links = visibleNavigation.filter((item) => item.group === group)
             return links.length > 0 && <div className="nav-group" key={group} role="group" aria-label={group}>

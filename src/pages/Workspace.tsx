@@ -1,3 +1,5 @@
+import { DashboardBanner } from '../components/DashboardBanner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Award, CalendarDays, CalendarX, GraduationCap, ListChecks, Users } from 'lucide-react'
@@ -17,8 +19,9 @@ export function WorkspaceMessage({ kind, retry }: {
     denied: { title: 'Access denied', description: 'Your account does not have access to this APSI workspace.' },
   }
   return (
-    <div className="panel state-panel">
+    <div className="panel state-panel" data-state={kind}>
       <div role={kind === 'loading' ? 'status' : 'alert'}><PageHeading {...messages[kind]} /></div>
+      {kind === 'loading' && <LoadingSkeleton />}
       {kind === 'error' && <button className="primary-button" type="button" onClick={retry}>Try again</button>}
     </div>
   )
@@ -70,15 +73,9 @@ export function Workspace({ identity, load, administration = false, managerDrill
   ]
   return (
     <>
-      <section className="welcome" aria-labelledby="welcome-title">
-        <div className="welcome-copy">
-          <p>{administration ? 'Administrator dashboard' : 'Manager dashboard'}</p>
-          <h1 id="welcome-title">Welcome back, {identity.firstName}</h1>
-          <p>Review progress across the apprentices you can access in Dataverse.</p>
-        </div>
-        <div className="welcome-art" aria-hidden="true"><span /><span /><span /><span /></div>
-      </section>
-      <section className="metric-grid" aria-label="Apprentice cohort at a glance">
+      <DashboardBanner label={administration ? 'Administrator dashboard' : 'Manager dashboard'} name={identity.firstName}
+        description="Review progress across the apprentices you can access in Dataverse." />
+      <section className="metric-grid cohort-metrics" aria-label="Apprentice cohort at a glance">
         {metrics.map(({ title, value, detail, icon: Icon, colour }) => (
           <article className="metric" key={title}>
             <div className="metric-top"><span className={`icon-tile ${colour}`}><Icon size={20} aria-hidden="true" /></span></div>

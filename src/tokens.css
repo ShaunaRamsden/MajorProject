@@ -1,0 +1,87 @@
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  font-synthesis: none;
+  --brand-primary: #ea0000;
+  --brand-secondary: #d80084;
+  --brand-accent: #2400b0;
+  --radius: .875rem;
+
+  --canvas: #fff;
+  --surface: #f7f7f8;
+  --card: #fff;
+  --nav: #fff;
+  --ink: #202124;
+  --muted: #595d63;
+  --border: #d9dce1;
+  --control-border: #83858f;
+  --hover: #efeff2;
+  --link: var(--brand-accent);
+  --focus: var(--brand-accent);
+  --action: var(--brand-accent);
+  --action-hover: #321693;
+  --on-action: #fff;
+  --selected: #f1ecfc;
+  --selected-ink: #321477;
+  --nav-marker: var(--brand-primary);
+  --nav-selected: var(--selected);
+  --hero-surface: #f4f0fa;
+  --hero-ink: #211638;
+  --hero-muted: #514464;
+  --hero-art: #6a35c4;
+  --chart-bar: #8265b7;
+  --chart-latest: #48208a;
+
+  --success-bg: #e9f6ef;
+  --success-ink: #24533e;
+  --warning-bg: #fff2da;
+  --warning-ink: #624309;
+  --info-bg: #ecf1ff;
+  --info-ink: #304a81;
+  --error-bg: #fcecee;
+  --error-ink: #942d3a;
+  --neutral-bg: #ededf0;
+  --neutral-ink: #424550;
+  --shadow: 0 2px 4px rgb(25 20 40 / 4%);
+
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+.app-shell[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #151419;
+  --surface: #1b1a20;
+  --card: #201f26;
+  --nav: #1a191f;
+  --ink: #f6f3f9;
+  --muted: #c9c3d0;
+  --border: #46434e;
+  --control-border: #928c9d;
+  --hover: #302d37;
+  --link: #d7c3ff;
+  --focus: #d7c3ff;
+  --action: #d8c6ff;
+  --action-hover: #e6d9ff;
+  --on-action: #271647;
+  --selected: #35284e;
+  --selected-ink: #eee3ff;
+  --nav-selected: #2a203e;
+  --hero-surface: #2c2240;
+  --hero-ink: #faf5ff;
+  --hero-muted: #dbceeb;
+  --hero-art: #c19fff;
+  --chart-bar: #b19ace;
+  --chart-latest: #e2ccff;
+
+  --success-bg: #203e31;
+  --success-ink: #bcf1d4;
+  --warning-bg: #443719;
+  --warning-ink: #ffe0a4;
+  --info-bg: #293852;
+  --info-ink: #c5d8ff;
+  --error-bg: #4c2931;
+  --error-ink: #ffc4cc;
+  --neutral-bg: #35323e;
+  --neutral-ink: #e2dbe9;
+  --shadow: 0 2px 4px rgb(0 0 0 / 10%);
+}

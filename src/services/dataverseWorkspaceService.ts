@@ -1,3 +1,4 @@
+import { loadAccountPhoto } from './accountPhoto'
 import { createAcademicAdministration } from './dataverseAcademicAdministration'
 import { getContext } from '@microsoft/power-apps/app'
 import { RetrieveUserPrivilegesService } from '../generated/services/RetrieveUserPrivilegesService'
@@ -70,9 +71,14 @@ export const dataverseWorkspaceService: WorkspaceService = {
       const loadManagerProfiles = async () => (await readProfiles()).filter((profile) => profile.userId !== userId)
       if (!canAdminister && !personalProfiles.length && !otherProfiles.length) return { kind: 'denied' }
 
+      const photoAccountId = user.objectId
       return {
         kind: 'ready',
-        identity: { fullName, firstName: fullName.split(/\s+/)[0] ?? fullName },
+        identity: {
+          fullName,
+          firstName: fullName.split(/\s+/)[0] ?? fullName,
+          ...(photoAccountId ? { loadPhoto: () => loadAccountPhoto(guid(photoAccountId)) } : {}),
+        },
         personal: personalProfiles.length ? { getCurrentProgress: () => readPersonalProgress(userId) } : undefined,
         manager: otherProfiles.length ? async () => readCohort(await loadManagerProfiles(), false) : undefined,
         managerProfile: otherProfiles.length ? async (id) => {

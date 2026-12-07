@@ -2,12 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App'
+import './tokens.css'
 import './styles.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Application root is missing.')
 
-const synthetic = import.meta.env.DEV && import.meta.env.MODE === 'synthetic'
+const synthetic = import.meta.env.DEV && ['synthetic', 'synthetic-branded'].includes(import.meta.env.MODE)
 const source = synthetic
   ? {
       kind: 'synthetic' as const,

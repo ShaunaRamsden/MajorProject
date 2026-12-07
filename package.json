@@ -14,7 +14,9 @@
     "test": "vitest run",
     "preview": "vite preview",
     "dev:synthetic": "vite --mode synthetic",
-    "build:power-apps": "tsc --noEmit && vite build --mode power-apps"
+    "build:power-apps": "tsc --noEmit && vite build --mode power-apps",
+    "build:power-apps:branded": "tsc --noEmit && vite build --mode power-apps-branded",
+    "dev:synthetic:branded": "vite --mode synthetic-branded"
   },
   "dependencies": {
     "@microsoft/power-apps": "1.6.0",

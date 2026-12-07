@@ -48,14 +48,19 @@ export default function App({ source }: { source: AppSource }) {
   const landing = access?.administrator ? '/admin' : access?.manager ? '/manager' : access?.personal ? '/dashboard' : undefined
   const home = synthetic ? dashboard : landing ? <Navigate replace to={landing} />
     : workspace.state.kind === 'denied' ? <Navigate replace to="/access-denied" /> : locked
+  const roles = [
+    ...(access?.administrator ? ['Administrator'] as const : []),
+    ...(access?.manager ? ['Manager'] as const : []),
+    ...(access?.personal || synthetic ? ['Apprentice'] as const : []),
+  ]
   const apprenticeManagement = access?.administrator && access.apprentices
   const academicAdministration = access?.administrator && access.academic
   const managerAdministration = access?.administrator && access.managers
 
   return (
     <Routes>
-      <Route element={<AppLayout displayName={displayName} today={today} dataSource={source.kind}
-        connected={Boolean(access)} visibleNavigation={visibleNavigation} />}>
+      <Route element={<AppLayout displayName={displayName} loadPhoto={access?.identity.loadPhoto} today={today} dataSource={source.kind}
+        connected={Boolean(access)} visibleNavigation={visibleNavigation} roles={roles} />}>
         <Route index element={home} />
         {!synthetic && <Route path="dashboard" element={dashboard} />}
         {!synthetic && <Route path="access-denied" element={<WorkspaceMessage kind="denied" retry={workspace.retry} />} />}

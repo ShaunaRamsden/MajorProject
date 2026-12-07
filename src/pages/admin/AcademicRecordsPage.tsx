@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { averageMethod } from '../../components/AcademicAssessmentOverview'
@@ -23,8 +24,9 @@ function AcademicReadMessage({ kind, retry }: { kind: 'loading' | 'error' | 'den
     'not-found': ['Assessment unavailable', 'This assessment or its linked apprentice could not be found.'],
   } as const)[kind]
   return (
-    <div className="panel state-panel">
+    <div className="panel state-panel" data-state={kind}>
       <div role={kind === 'loading' ? 'status' : 'alert'}><PageHeading title={title} description={description} /></div>
+      {kind === 'loading' && <LoadingSkeleton />}
       {kind === 'error' && <button className="primary-button" type="button" onClick={retry}>Try again</button>}
       {kind === 'not-found' && <Link className="text-link" to={directoryPath}>Back to academic records</Link>}
     </div>
@@ -88,7 +90,7 @@ export function AssessmentPage({ service, edit = false }: { service: AcademicAdm
     <div className="page-stack">
       <div className="admin-actions"><Link className="text-link" to={directoryPath}>Back to academic records</Link></div>
       <PageHeading title={record.assessment} description={record.module} />
-      {location.state?.academicSaved && <p className="panel" role="status">Assessment saved.</p>}
+      {location.state?.academicSaved && <p className="admin-notice" role="status">Assessment saved.</p>}
       <Panel title="Assessment details">
         <dl className="profile-details">
           <div><dt>Apprentice</dt><dd>{record.apprenticeName}</dd></div>

@@ -5,6 +5,7 @@
 
 // Models
 export * as CommonModels from './models/CommonModels';
+export * as Office365UsersModel from './models/Office365UsersModel';
 export * as RetrieveSharedPrincipalsAndAccessModel from './models/RetrieveSharedPrincipalsAndAccessModel';
 export * as RetrieveUserPrivilegesModel from './models/RetrieveUserPrivilegesModel';
 export * as Shaunar_academicassessmentrecordsModel from './models/Shaunar_academicassessmentrecordsModel';
@@ -18,6 +19,7 @@ export * as SystemusersModel from './models/SystemusersModel';
 export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
+export * from './services/Office365UsersService';
 export * from './services/RetrieveSharedPrincipalsAndAccessService';
 export * from './services/RetrieveUserPrivilegesService';
 export * from './services/Shaunar_academicassessmentrecordsService';
