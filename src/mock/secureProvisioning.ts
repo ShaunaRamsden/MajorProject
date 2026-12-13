@@ -1,3 +1,6 @@
+import type { ApprenticeProgress } from '../models/progress'
+import type { SelfService, SelfServiceCommand, SelfServiceResult, Submission } from '../services/selfService'
+import { contributionTargets, openSubmission, submissionTypes, validContribution } from '../services/selfService'
 import type { ReviewCommand, ReviewDetails, ReviewProvisioning } from '../services/reviewAdministration'
 import { validReviewDate, validateReviewCompletion, validateReviewSchedule } from '../utils/reviews'
 import type { CatalogueSkill, SkillAssignment, SkillsProvisioning } from '../services/skillsAdministration'
@@ -14,7 +17,7 @@ import { planAssignment } from '../services/managerAdministration'
 import { assessmentIdentity, validateAssessment } from '../utils/academicAdministration'
 
 type AssignmentChange = NonNullable<ManagerAdministration['change']>
-type Result = Awaited<ReturnType<AssignmentChange>> | Awaited<ReturnType<AssessmentProvisioning['create']>> | MilestoneWriteResult
+type Result = Awaited<ReturnType<AssignmentChange>> | Awaited<ReturnType<AssessmentProvisioning['create']>> | MilestoneWriteResult | SelfServiceResult
 type Failure = 'denied' | 'conflict' | 'rolled-back'
 type Access = { ownerId: string; managedManagerId: string | null; unrelatedReaders: string[] }
 type StoredAssessment = { detail: AssessmentDetails; access: Access }
@@ -26,11 +29,15 @@ type LocalState = {
   catalogue: CatalogueSkill[]
   skillAssignments: { detail: SkillAssignment; access: Access }[]
   reviews: { detail: ReviewDetails; access: Access }[]
+  personal: Record<string, { progress: ApprenticeProgress; revision: string }>
+  submissions: Submission[]
   receipts: Record<string, { caller: string; fingerprint: string; result: Result }>
 }
 
-export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, owners: Record<string, string>) {
-  let state: LocalState = { directory: structuredClone(initial), records: [], milestones: [], certifications: [], catalogue: [], skillAssignments: [], reviews: [], receipts: {} }
+export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, owners: Record<string, string>, personalProgress: readonly ApprenticeProgress[] = []) {
+  let state: LocalState = { directory: structuredClone(initial), records: [], milestones: [], certifications: [], catalogue: [], skillAssignments: [], reviews: [], submissions: [],
+    personal: Object.fromEntries(personalProgress.map(progress => [progress.apprentice.id, { progress: structuredClone(progress), revision: crypto.randomUUID() }])),
+    receipts: {} }
   let queue = Promise.resolve<unknown>(undefined)
   let nextFailure: 'owner' | 'share' | undefined
   let conflict = false
@@ -75,10 +82,15 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
     })
   }
 
-  function verifyAccess(row: { access: Access }, ownerId: string, managerId: string | null) {
-    const failure = nextFailure
+  function verifyTransaction() {
+    if (!nextFailure) return
     nextFailure = undefined
-    if (failure === 'owner' || failure === 'share' || row.access.ownerId !== ownerId || row.access.managedManagerId !== managerId) {
+    throw new Rejected('rolled-back')
+  }
+
+  function verifyAccess(row: { access: Access }, ownerId: string, managerId: string | null) {
+    verifyTransaction()
+    if (row.access.ownerId !== ownerId || row.access.managedManagerId !== managerId) {
       throw new Rejected('rolled-back')
     }
   }
@@ -112,6 +124,14 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
         row.managerIds.length !== 1 || !owner || !manager || manager.id === owner) throw new Rejected('conflict')
     return { row, manager, owner }
   }
+
+  function personalEntry(draft: LocalState, userId: string) {
+    const matches = draft.directory.apprentices.filter(row => row.active && owners[row.id] === userId)
+    const profile = matches.length === 1 ? matches[0] : undefined
+    const entry = profile && draft.personal[profile.id]
+    return profile && entry ? { profile, entry } : undefined
+  }
+
 
   function services(caller: string, administrator: boolean) {
     const empty = { id: '', apprenticeId: '', module: '', assessment: '', mark: null, markedOn: null }
@@ -338,12 +358,148 @@ export function createProvisioningTestDouble(initial: ManagerDirectorySnapshot, 
         })
       },
     }
-    return { managers, provisioning, milestones, certifications, skills, reviews }
+    function canReview(draft: LocalState, item: Submission) {
+      const profile = draft.directory.apprentices.find(row => row.id === item.apprenticeId)
+      if (!profile?.active || !owners[profile.id] || owners[profile.id] === caller) return false
+      return administrator || (['milestone', 'skill', 'reflection'].includes(item.type) &&
+        draft.directory.managers.some(row => row.id === caller && row.eligible) &&
+        profile.state === 'assigned' && profile.managerIds.length === 1 && profile.managerIds[0] === caller)
+    }
+
+    function applyApproval(draft: LocalState, item: Submission) {
+      const entry = draft.personal[item.apprenticeId]
+      if (!entry) throw new Rejected('conflict')
+      const progress = entry.progress
+      if (!contributionTargets(progress, item.type).some(row => row.id === item.targetId)) throw new Rejected('conflict')
+      const { targetId, values } = item
+      switch (item.type) {
+        case 'academic':
+          progress.academicRecords = progress.academicRecords.map(row => row.id === targetId
+            ? { ...row, submittedOn: values.reportedOn } : row)
+          break
+        case 'milestone':
+          if (values.reportedOn) progress.milestones = progress.milestones.map(row => row.id === targetId
+            ? { ...row, completedOn: values.reportedOn! } : row)
+          break
+        case 'certification':
+          progress.certifications = progress.certifications.map(row => row.id === targetId
+            ? { ...row, status: 'achieved', achievedOn: values.reportedOn } : row)
+          break
+        case 'skill':
+          progress.apprenticeSkills = progress.apprenticeSkills.map(row => row.id === targetId
+            ? { ...row, stage: 'evidenced', updatedOn: ukToday() } : row)
+          break
+        case 'reflection':
+          // The approved contribution remains separate from the formal review.
+          break
+      }
+    }
+
+    function validateCommand(command: SelfServiceCommand) {
+      const shapes = {
+        profile: ['preferredName', 'revision'],
+        contribute: ['type', 'targetId', 'values', 'submit', 'amendment'],
+        review: ['id', 'revision', 'assignmentRevision', 'decision', 'feedback'],
+      }
+      if (!command || !Object.hasOwn(shapes, command.operation) ||
+          typeof command.requestId !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(command.requestId) ||
+          Object.keys(command).some(key => !['operation', 'requestId', ...shapes[command.operation]].includes(key))) return false
+      if (command.operation === 'profile') return typeof command.preferredName === 'string' &&
+        Boolean(command.preferredName.trim()) && command.preferredName.trim().length <= 80
+      if (command.operation === 'review') return ['Under review', 'Approved', 'Returned for amendment', 'Rejected'].includes(command.decision) &&
+        typeof command.feedback === 'string' && command.feedback.trim().length <= 2000 &&
+        (!['Returned for amendment', 'Rejected'].includes(command.decision) || Boolean(command.feedback.trim()))
+      return Object.hasOwn(submissionTypes, command.type) && typeof command.submit === 'boolean' &&
+        Boolean(command.values && typeof command.values === 'object') && !Array.isArray(command.values) &&
+        validContribution(command.type, command.values, ukToday(), command.submit) &&
+        (command.amendment === undefined || Boolean(command.amendment && typeof command.amendment === 'object' &&
+          Object.keys(command.amendment).every(key => ['id', 'revision'].includes(key))))
+    }
+
+    const selfService: SelfService = {
+      async own() {
+        const personal = personalEntry(state, caller)
+        if (!personal) return undefined
+        const { profile, entry } = personal
+        return structuredClone({ preferredName: entry.progress.apprentice.preferredName, revision: entry.revision,
+          submissions: state.submissions.filter(item => item.apprenticeId === profile.id) })
+      },
+      async queue() {
+        return structuredClone(state.submissions.filter(item =>
+          ['Submitted', 'Under review'].includes(item.status) && canReview(state, item)).map(item => ({
+          ...item, assignmentRevision: state.directory.apprentices.find(profile => profile.id === item.apprenticeId)?.revision ?? null,
+        })))
+      },
+      send(command) {
+        if (!validateCommand(command)) return Promise.resolve({ kind: 'invalid' })
+        command = structuredClone(command)
+        function authorize(draft: LocalState) {
+          if (command.operation === 'review') {
+            const item = draft.submissions.find(row => row.id === command.id)
+            if (!item || !canReview(draft, item)) throw new Rejected('denied')
+          } else if (!personalEntry(draft, caller)) throw new Rejected('denied')
+        }
+
+        return execute(caller, true, command.requestId, JSON.stringify(['self-service', command], (_key, value: unknown) =>
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value), draft => {
+          let id: string
+          if (command.operation === 'review') {
+            const item = draft.submissions.find(row => row.id === command.id)!
+            const profile = draft.directory.apprentices.find(row => row.id === item.apprenticeId)!
+            if (item.revision !== command.revision || (profile.revision ?? null) !== command.assignmentRevision ||
+                !['Submitted', 'Under review'].includes(item.status) ||
+                (command.decision === 'Under review' && item.status !== 'Submitted')) throw new Rejected('conflict')
+            if (command.decision === 'Approved') applyApproval(draft, item)
+            item.status = command.decision
+            item.revision = crypto.randomUUID()
+            item.feedback = command.feedback.trim()
+            item.decisions.push({ decision: command.decision, feedback: item.feedback, reviewedAt: new Date().toISOString() })
+            id = item.id
+          } else {
+            const { profile, entry } = personalEntry(draft, caller)!
+            if (command.operation === 'profile') {
+              if (entry.revision !== command.revision) throw new Rejected('conflict')
+              entry.progress.apprentice.preferredName = command.preferredName.trim()
+              entry.revision = crypto.randomUUID()
+              id = profile.id
+            } else {
+              const target = contributionTargets(entry.progress, command.type).find(row => row.id === command.targetId)
+              if (!target) throw new Rejected('denied')
+              const prior = draft.submissions.find(row => row.apprenticeId === profile.id && row.type === command.type &&
+                row.targetId === target.id && openSubmission(row.status))
+              const amendment = command.amendment
+              if (amendment && (!prior || prior.id !== amendment.id || prior.revision !== amendment.revision ||
+                  !['Draft', 'Returned for amendment'].includes(prior.status))) throw new Rejected('conflict')
+              if (prior && !amendment) throw new Rejected('conflict')
+              const item: Submission = prior ?? {
+                id: crypto.randomUUID(), type: command.type, targetId: target.id, targetName: target.name, apprenticeId: profile.id,
+                apprenticeName: profile.name, attempts: [], decisions: [], values: {}, status: 'Draft', revision: '', assignmentRevision: null,
+                submittedAt: null, feedback: '',
+              }
+              item.values = command.values
+              item.status = command.submit ? 'Submitted' : 'Draft'
+              item.revision = crypto.randomUUID()
+              if (command.submit) {
+                item.submittedAt = new Date().toISOString()
+                item.attempts.push({ values: command.values, submittedAt: item.submittedAt })
+              }
+              if (!prior) draft.submissions.push(item)
+              id = item.id
+            }
+          }
+          verifyTransaction()
+          return { kind: 'verified' as const, id, requestId: command.requestId }
+        }, authorize)
+      },
+    }
+    return { managers, provisioning, milestones, certifications, skills, reviews, selfService }
   }
 
   return {
     services,
     snapshot: () => structuredClone(state),
+    personalProgress: (caller: string) => structuredClone(personalEntry(state, caller)?.entry.progress),
     addIndependentReader: (id: string, readerId: string) => {
       const record = [...state.records, ...state.skillAssignments, ...state.reviews].find(({ detail }) => detail.id === id)
       if (!record) throw new Error('Fictional record unavailable.')

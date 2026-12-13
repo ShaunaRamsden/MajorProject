@@ -30,5 +30,5 @@ export function useProgress(service?: ProgressService) {
     setAttempt((previous) => previous + 1)
   }
 
-  return { state, retry }
+  return { state, retry, refresh: () => setAttempt(previous => previous + 1) }
 }

@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react'
+import { evidenceCoverage } from '../utils/skills'
+import { submissionStatus } from '../utils/assessmentSubmission'
+import type { SelfService, Submission } from '../services/selfService'
 import { DashboardBanner } from '../components/DashboardBanner'
 import { ArrowRight, Award, CalendarDays, CalendarRange, GraduationCap, ListChecks } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -8,10 +12,26 @@ import type { ApprenticeProgress } from '../models/progress'
 import { formatDate } from '../utils/dates'
 import { milestoneStatus, recentActivity, summariseProgress } from '../utils/progress'
 
-export function Dashboard({ progress, today, firstName }: { progress: ApprenticeProgress; today: string; firstName?: string }) {
+export function Dashboard({ progress, today, firstName, selfService }: { progress: ApprenticeProgress; today: string; firstName?: string; selfService?: SelfService }) {
   const { apprentice, academicRecords, certifications, apprenticeSkills } = progress
   const summary = summariseProgress(progress, today)
   const activity = recentActivity(progress)
+  const [submissions, setSubmissions] = useState<Submission[]>()
+  const [submissionError, setSubmissionError] = useState(false)
+  useEffect(() => {
+    if (!selfService) return
+    let current = true
+    void selfService.own().then(result => { if (current) setSubmissions(result?.submissions) },
+      () => { if (current) setSubmissionError(true) })
+    return () => { current = false }
+  }, [selfService])
+  const awaitingAssessments = academicRecords.filter(row => row.submissionDueOn && !row.submittedOn)
+    .sort((a, b) => a.submissionDueOn!.localeCompare(b.submissionDueOn!))
+  const certificationTargets = certifications.filter(row => row.status !== 'achieved')
+    .sort((a, b) => (a.targetOn ?? '9999').localeCompare(b.targetOn ?? '9999'))
+  const evidenceNeeded = evidenceCoverage(apprenticeSkills).gap
+  const pending = submissions?.filter(row => row.status === 'Submitted' || row.status === 'Under review').length
+  const toAmend = submissions?.filter(row => row.status === 'Returned for amendment').length
   const metrics = [
     {
       title: 'Average mark', value: summary.average === null ? '—' : `${summary.average}%`,
@@ -48,6 +68,30 @@ export function Dashboard({ progress, today, firstName }: { progress: Apprentice
       </section>
 
       <div className="dashboard-grid">
+        <Panel title="Outstanding actions" link={{ to: '/self-service', label: 'View profile and submissions' }}>
+          <ul className="record-list">
+            {awaitingAssessments.slice(0, 3).map(row => <li className="record-row" key={row.id}>
+              <div className="record-copy"><strong>{row.assessment}</strong>
+                <p>{submissionStatus(row, today)} · Due {formatDate(row.submissionDueOn!)}</p></div>
+            </li>)}
+            <li className="record-row"><Link to="/skills">{evidenceNeeded} assigned {evidenceNeeded === 1 ? 'skill needs' : 'skills need'} evidence</Link></li>
+            {selfService && submissions && <li className="record-row">
+              <Link to="/self-service">{pending} awaiting review · {toAmend} returned for amendment</Link>
+            </li>}
+          </ul>
+          {selfService && submissionError && <p role="status">Submission counts are unavailable.</p>}
+          {selfService && <div className="admin-actions">
+            <Link className="secondary-button" to="/self-service?type=academic">Record submission</Link>
+            <Link className="secondary-button" to="/self-service?type=skill">Prepare evidence</Link>
+            <Link className="secondary-button" to="/self-service?type=reflection">Prepare for review</Link>
+          </div>}
+        </Panel>
+        <Panel title="Certification targets" link={{ to: '/certifications', label: 'View certifications' }}>
+          {certificationTargets.length ? <ul className="record-list">{certificationTargets.slice(0, 3).map(row =>
+            <li className="record-row" key={row.id}><div className="record-copy"><strong>{row.name}</strong>
+              <p>{row.targetOn ? `Target ${formatDate(row.targetOn)}` : 'No target date'}</p></div></li>)}</ul>
+            : <p className="empty-copy">You have no outstanding certification targets.</p>}
+        </Panel>
         <Panel title="Academic performance" description="Marks from your latest assessments"
           link={{ to: '/academic', label: 'View academics' }}>
           <AcademicChart records={academicRecords} />

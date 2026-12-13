@@ -1,3 +1,7 @@
+import { Link } from 'react-router-dom'
+import { Panel } from './components/Panel'
+import { ReviewQueue, SelfServicePage } from './pages/SelfServicePage'
+import type { SelfService, SubmissionType } from './services/selfService'
 import { ReviewsPage } from './pages/ReviewsPage'
 import { ManagerSkills } from './pages/ManagerSkills'
 import { SkillsPage } from './pages/admin/SkillsPage'
@@ -24,16 +28,17 @@ import type { ProgressService } from './services/progressService'
 import type { WorkspaceService } from './services/workspaceService'
 import { ukToday } from './utils/dates'
 
-type AppSource =
-  | { kind: 'synthetic'; progress: ProgressService }
+export type AppSource =
+  | { kind: 'synthetic'; progress: ProgressService; selfService?: SelfService; managerQueue?: SelfService; administratorQueue?: SelfService }
   | { kind: 'dataverse'; workspace: WorkspaceService }
 
 export default function App({ source }: { source: AppSource }) {
   const synthetic = source.kind === 'synthetic'
   const workspace = useWorkspace(synthetic ? undefined : source.workspace)
   const access = workspace.state.kind === 'ready' ? workspace.state : undefined
+  const selfService = synthetic ? source.selfService : undefined
   const personalService = synthetic ? source.progress : access?.personal
-  const { state, retry } = useProgress(personalService)
+  const { state, retry, refresh } = useProgress(personalService)
   const progress = state.kind === 'ready' ? state.progress : undefined
   const today = state.kind === 'ready' ? state.today : access && ukToday()
   const displayName = synthetic ? progress?.apprentice.fullName : access?.identity.fullName
@@ -41,9 +46,11 @@ export default function App({ source }: { source: AppSource }) {
   const progressMessage = personalService && state.kind !== 'ready'
     ? <ProgressMessage kind={state.kind} retry={retry} /> : locked
   const dashboard = state.kind === 'ready' && personalService
-    ? <Dashboard {...state} firstName={access?.identity.firstName} /> : progressMessage
+    ? <Dashboard {...state} firstName={access?.identity.firstName} selfService={selfService} /> : progressMessage
   const visibleNavigation = navigation.filter(({ path, group }) => {
     if (path === '/') return synthetic
+    if (path === '/manager/submissions') return synthetic && Boolean(source.managerQueue)
+    if (path === '/admin/submissions') return synthetic && Boolean(source.administratorQueue)
     if (group === 'Administration') return Boolean(access?.administrator)
     if (path === '/manager/reviews') return Boolean(access?.managerReviews)
     if (path === '/manager') return synthetic || Boolean(access?.manager)
@@ -63,6 +70,12 @@ export default function App({ source }: { source: AppSource }) {
   const academicAdministration = access?.administrator && access.academic
   const managerAdministration = access?.administrator && access.managers
 
+  function action(type: SubmissionType, label: string) {
+    return selfService ? <Panel title="Apprentice contributions">
+      <Link to={`/self-service?type=${type}`}>{label}</Link>
+    </Panel> : undefined
+  }
+
   return (
     <Routes>
       <Route element={<AppLayout displayName={displayName} loadPhoto={access?.identity.loadPhoto} today={today} dataSource={source.kind}
@@ -70,11 +83,15 @@ export default function App({ source }: { source: AppSource }) {
         <Route index element={home} />
         {!synthetic && <Route path="dashboard" element={dashboard} />}
         {!synthetic && <Route path="access-denied" element={<WorkspaceMessage kind="denied" retry={workspace.retry} />} />}
-        <Route path="academic" element={progress && personalService ? <AcademicProgress progress={progress} /> : progressMessage} />
-        <Route path="deadlines" element={state.kind === 'ready' && personalService ? <Deadlines {...state} /> : progressMessage} />
-        <Route path="certifications" element={state.kind === 'ready' && personalService ? <Certifications {...state} /> : progressMessage} />
-        <Route path="skills" element={progress && personalService ? <Skills progress={progress} /> : progressMessage} />
-        <Route path="reviews" element={state.kind === 'ready' && personalService ? <Reviews {...state} /> : progressMessage} />
+        <Route path="academic" element={progress && personalService ? <><AcademicProgress progress={progress} />{action('academic', 'Record an assessment submission')}</> : progressMessage} />
+        <Route path="deadlines" element={state.kind === 'ready' && personalService ? <><Deadlines {...state} />{action('milestone', 'Report progress or request completion')}</> : progressMessage} />
+        <Route path="certifications" element={state.kind === 'ready' && personalService ? <><Certifications {...state} />{action('certification', 'Submit an achievement for verification')}</> : progressMessage} />
+        <Route path="skills" element={progress && personalService ? <><Skills progress={progress} />{action('skill', 'Prepare skills evidence for review')}</> : progressMessage} />
+        <Route path="reviews" element={state.kind === 'ready' && personalService ? <><Reviews {...state} />{action('reflection', 'Prepare a reflection for your review')}</> : progressMessage} />
+        <Route path="self-service" element={state.kind === 'ready' && personalService
+          ? <SelfServicePage {...state} service={selfService} refreshProgress={refresh} /> : progressMessage} />
+        {synthetic && source.managerQueue && <Route path="manager/submissions" element={<ReviewQueue service={source.managerQueue} manager />} />}
+        {synthetic && source.administratorQueue && <Route path="admin/submissions" element={<ReviewQueue service={source.administratorQueue} />} />}
         <Route path="manager" element={synthetic ? <Placeholder title="Manager dashboard"
           description="Manager profiles are available in Dataverse mode." /> : access?.manager
           ? <Workspace key="manager" identity={access.identity} load={access.manager} managerDrilldown={Boolean(access.managerProfile)} managerSkills={Boolean(access.managerSkills)} /> : locked} />
