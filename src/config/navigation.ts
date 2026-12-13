@@ -26,5 +26,5 @@ export const navigation = [
   { path: '/admin/certifications', title: 'Certifications', label: 'Certifications', icon: Award, group: 'Administration' },
   { path: '/admin/skills', title: 'Skills and KSBs', label: 'Skills and KSBs', icon: ListChecks, group: 'Administration' },
   { path: '/admin/reviews', title: 'Progress Reviews', label: 'Progress Reviews', icon: ClipboardList, group: 'Administration' },
-  { path: '/admin/settings', title: 'Settings', label: 'Settings', icon: Settings, group: 'Administration' },
+  { path: '/admin/settings', title: 'Application diagnostics', label: 'Application diagnostics', icon: Settings, group: 'Administration' },
 ] as const

@@ -655,3 +655,29 @@ button.text-link { background: transparent; border: 0; padding: 0; text-align: s
 .self-service-item dd {
   white-space: pre-wrap;
 }
+
+.settings-page .profile-details { margin-block-end: 1rem; }
+.settings-identity { display: flex; align-items: center; gap: .75rem; overflow-wrap: anywhere; }
+.settings-page .preference-check { display: flex; align-items: center; gap: .625rem; min-block-size: 2.75rem; width: fit-content; }
+.preference-check input { inline-size: 1.125rem; block-size: 1.125rem; flex: none; accent-color: var(--action); }
+.notification-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; margin-block: .75rem; }
+.notification-option { padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .5rem; }
+.preference-lead { display: grid; gap: .375rem; font-size: .875rem; }
+.preference-lead select { min-block-size: 2.75rem; max-inline-size: 100%; padding: .375rem .5rem; border: 1px solid var(--control-border); border-radius: .375rem; background: var(--card); color: var(--ink); }
+.preference-storage { margin-block-start: .75rem; }
+[data-density="compact"] .record-row { padding-block: .5rem; }
+[data-density="compact"] :is(th, td) { padding-block: .45rem; }
+
+[data-reduce-motion], [data-reduce-motion] *, [data-reduce-motion] *::before, [data-reduce-motion] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell, .app-shell *, .app-shell *::before, .app-shell *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

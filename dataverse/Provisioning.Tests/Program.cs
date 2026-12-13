@@ -249,6 +249,73 @@ void VerifyDelegatedReview(string operation, Entity target, Guid childUser, Guid
     passed++;
 }
 
+void SelfCheck(bool condition)
+{
+    if (!condition) throw new Exception("Unexpected native self-service contract result.");
+    passed++;
+}
+
+var owner = Guid.NewGuid();
+SelfCheck(SelfServiceInput.CanReview(reviewer, owner, reviewer, false, SelfServiceInput.Skill));
+SelfCheck(!SelfServiceInput.CanReview(reviewer, owner, reviewer, false, SelfServiceInput.Certification));
+SelfCheck(!SelfServiceInput.CanReview(reviewer, owner, Guid.NewGuid(), false, SelfServiceInput.Milestone));
+SelfCheck(!SelfServiceInput.CanReview(owner, owner, owner, true, SelfServiceInput.Academic));
+SelfCheck(SelfServiceInput.CanReview(reviewer, owner, null, true, SelfServiceInput.Academic));
+SelfCheck(SelfServiceInput.CanDecide(SelfServiceInput.Submitted, SelfServiceInput.UnderReview));
+SelfCheck(SelfServiceInput.CanDecide(SelfServiceInput.UnderReview, SelfServiceInput.Returned));
+SelfCheck(!SelfServiceInput.CanDecide(SelfServiceInput.Approved, SelfServiceInput.Approved));
+SelfCheck(!SelfServiceInput.CanDecide(SelfServiceInput.Draft, SelfServiceInput.Rejected));
+SelfCheck(!SelfServiceInput.Accepts(SelfServiceInput.Profile, new[] { "OwnerId" }));
+SelfCheck(!SelfServiceInput.Accepts(SelfServiceInput.Save, new[] { "Mark", "TargetId" }));
+SelfCheck(SelfServiceInput.Accepts(SelfServiceInput.Queue, new[] { "ApprenticeId", "Page" }));
+SelfCheck(SelfServiceInput.ValidLead("CertificationExpiryLeadDays", 30));
+SelfCheck(!SelfServiceInput.ValidLead("DeadlineLeadDays", 30));
+SelfCheck(!SelfServiceInput.ValidLead("UnrecognisedLeadDays", 7));
+SelfCheck(SelfServiceWriteGuard.AllowsFields(SelfServiceInput.Decide, "Update", AcademicInput.Table, new[] { "shaunar_submittedon" }));
+SelfCheck(!SelfServiceWriteGuard.AllowsFields(SelfServiceInput.Decide, "Update", AcademicInput.Table,
+    new[] { "shaunar_submittedon", AcademicInput.Mark }));
+SelfCheck(!SelfServiceWriteGuard.AllowsFields(SelfServiceInput.Decide, "Update", ReviewInput.Table, new[] { ReviewInput.Outcome }));
+SelfCheck(!SelfServiceWriteGuard.AllowsFields(SelfServiceInput.Save, "Update", SelfServiceInput.Submission, new[] { "ownerid" }));
+SelfCheck(!SelfServiceWriteGuard.AllowsFields(SelfServiceInput.SavePreferences, "Update", SelfServiceInput.Preference, new[] { "shaunar_user" }));
+SelfCheck(!SelfServiceWriteGuard.AllowsFields(SelfServiceInput.Save, "Update", SelfServiceInput.History, new[] { "shaunar_snapshot" }));
+
+void ContributionCheck(int type, ParameterCollection input, bool submit, bool accepted)
+{
+    var valid = true;
+    try { SelfServiceInput.Contribution(input, type, submit, new DateTime(2026, 12, 13)); }
+    catch (InvalidPluginExecutionException) { valid = false; }
+    SelfCheck(valid == accepted);
+}
+ContributionCheck(SelfServiceInput.Academic, new ParameterCollection { ["ReportedOn"] = new DateTime(2026, 12, 10) }, true, true);
+ContributionCheck(SelfServiceInput.Academic, new ParameterCollection { ["ReportedOn"] = new DateTime(2026, 12, 14) }, true, false);
+ContributionCheck(SelfServiceInput.Certification, new ParameterCollection { ["Description"] = "Fictional certificate" }, true, false);
+ContributionCheck(SelfServiceInput.Reflection, new ParameterCollection { ["ProposedGoals"] = "Fictional goal" }, false, true);
+ContributionCheck(SelfServiceInput.Reflection, new ParameterCollection { ["ProposedGoals"] = "Fictional goal" }, true, false);
+ContributionCheck(SelfServiceInput.Skill, new ParameterCollection { ["Description"] = "Fictional evidence", ["ProposedGoals"] = "Not a skill field" }, true, false);
+
+var decisionParent = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+var decisionContext = (GuardContext)decisionParent;
+decisionContext.Step = 40;
+decisionContext.Message = SelfServiceInput.Decide;
+decisionContext.ExecutingUser = executor;
+decisionContext.Caller = reviewer;
+var approvedWrite = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+var approvedContext = (GuardContext)approvedWrite;
+approvedContext.Message = "Update";
+approvedContext.Parent = decisionParent;
+approvedContext.Caller = reviewer;
+approvedContext.ExecutingUser = executor;
+approvedContext.Table = AcademicInput.Table;
+approvedContext.Input["Target"] = new Entity(AcademicInput.Table) { ["shaunar_submittedon"] = new DateTime(2026, 12, 10) };
+SelfCheck(SelfServiceWriteGuard.AllowChild(approvedWrite, executor));
+new AcademicWriteGuard("", executor.ToString()).Execute(new ContextOnlyProvider(approvedWrite));
+passed++;
+approvedContext.ExecutingUser = reviewer;
+SelfCheck(!SelfServiceWriteGuard.AllowChild(approvedWrite, executor));
+approvedContext.ExecutingUser = executor;
+approvedContext.Caller = owner;
+SelfCheck(!SelfServiceWriteGuard.AllowChild(approvedWrite, executor));
+
 Console.WriteLine($"Passed {passed} plug-in input and execution-context checks.");
 
 public class FakeContext : DispatchProxy
@@ -268,6 +335,7 @@ public class GuardContext : DispatchProxy
     public Guid? ExecutingUser { get; set; }
     public Guid Caller { get; set; }
     public string Message { get; set; } = "";
+    public string Table { get; set; } = "";
     public IPluginExecutionContext? Parent { get; set; }
     public ParameterCollection Input { get; } = new ParameterCollection();
     public EntityImageCollection Images { get; } = new EntityImageCollection();
@@ -280,6 +348,7 @@ public class GuardContext : DispatchProxy
         "get_UserId" => ExecutingUser ?? Caller,
         "get_InitiatingUserId" => Caller,
         "get_MessageName" => Message,
+        "get_PrimaryEntityName" => Table,
         "get_InputParameters" => Input,
         "get_PreEntityImages" => Images,
         _ => throw new InvalidOperationException("Unexpected guard context call."),

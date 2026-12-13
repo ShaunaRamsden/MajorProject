@@ -5,20 +5,12 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { navigation } from '../config/navigation'
 import { BrandLogo } from '../components/BrandLogo'
 import { ProfileAvatar } from '../components/ProfileAvatar'
+import type { PreferenceControls } from '../hooks/usePreferences'
 import { formatDate } from '../utils/dates'
 
-const themeKey = 'apsi-theme'
 const parentRoutes = new Set(['/admin/apprentices', '/admin/managers', '/admin/academic', '/manager'])
 
-function readTheme() {
-  try {
-    return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light'
-  } catch {
-    return 'light'
-  }
-}
-
-export function AppLayout({ displayName, loadPhoto, today, dataSource, connected, visibleNavigation, roles }: {
+export function AppLayout({ displayName, loadPhoto, today, dataSource, connected, visibleNavigation, roles, preferences }: {
   displayName?: string
   loadPhoto?: () => Promise<Blob | undefined>
   today?: string
@@ -26,20 +18,14 @@ export function AppLayout({ displayName, loadPhoto, today, dataSource, connected
   connected: boolean
   roles: readonly ('Administrator' | 'Manager' | 'Apprentice')[]
   visibleNavigation: readonly (typeof navigation)[number][]
+  preferences: PreferenceControls
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
-  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
-  const dark = theme === 'dark'
+  const { dark, values } = preferences
 
   function toggleTheme() {
-    const next = dark ? 'light' : 'dark'
-    setTheme(next)
-    try {
-      localStorage.setItem(themeKey, next)
-    } catch {
-      // The theme still works for this visit if browser storage is unavailable.
-    }
+    preferences.update(previous => ({ ...previous, theme: dark ? 'light' : 'dark' }))
   }
   const { pathname } = useLocation()
   const activeRoute = navigation.find((item) => item.path === pathname) ??
@@ -66,7 +52,8 @@ export function AppLayout({ displayName, loadPhoto, today, dataSource, connected
   }, [open])
 
   return (
-    <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`} data-theme={theme}>
+    <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`} data-theme={dark ? 'dark' : 'light'}
+      data-density={values.density} data-reduce-motion={values.reduceMotion ? '' : undefined}>
       <a className="skip-link" href="#main-content" onClick={(event) => {
         event.preventDefault()
         main.current?.focus()

@@ -1,3 +1,5 @@
+import { usePreferences } from './hooks/usePreferences'
+import { AdministratorDiagnostics, SettingsPage } from './pages/SettingsPage'
 import { Link } from 'react-router-dom'
 import { Panel } from './components/Panel'
 import { ReviewQueue, SelfServicePage } from './pages/SelfServicePage'
@@ -36,12 +38,14 @@ export default function App({ source }: { source: AppSource }) {
   const synthetic = source.kind === 'synthetic'
   const workspace = useWorkspace(synthetic ? undefined : source.workspace)
   const access = workspace.state.kind === 'ready' ? workspace.state : undefined
+  const preferences = usePreferences(access?.identity, synthetic)
   const selfService = synthetic ? source.selfService : undefined
   const personalService = synthetic ? source.progress : access?.personal
   const { state, retry, refresh } = useProgress(personalService)
   const progress = state.kind === 'ready' ? state.progress : undefined
   const today = state.kind === 'ready' ? state.today : access && ukToday()
-  const displayName = synthetic ? progress?.apprentice.fullName : access?.identity.fullName
+  const identity = synthetic && progress
+    ? { fullName: progress.apprentice.fullName, firstName: progress.apprentice.preferredName } : access?.identity
   const locked = <WorkspaceMessage kind={workspace.state.kind === 'ready' ? 'denied' : workspace.state.kind} retry={workspace.retry} />
   const progressMessage = personalService && state.kind !== 'ready'
     ? <ProgressMessage kind={state.kind} retry={retry} /> : locked
@@ -78,8 +82,8 @@ export default function App({ source }: { source: AppSource }) {
 
   return (
     <Routes>
-      <Route element={<AppLayout displayName={displayName} loadPhoto={access?.identity.loadPhoto} today={today} dataSource={source.kind}
-        connected={Boolean(access)} visibleNavigation={visibleNavigation} roles={roles} />}>
+      <Route element={<AppLayout displayName={identity?.fullName} loadPhoto={identity?.loadPhoto} today={today} dataSource={source.kind}
+        connected={Boolean(access)} visibleNavigation={visibleNavigation} roles={roles} preferences={preferences} />}>
         <Route index element={home} />
         {!synthetic && <Route path="dashboard" element={dashboard} />}
         {!synthetic && <Route path="access-denied" element={<WorkspaceMessage kind="denied" retry={workspace.retry} />} />}
@@ -137,14 +141,12 @@ export default function App({ source }: { source: AppSource }) {
           ? <SkillsPage service={access.skills} /> : locked} />}
         {!synthetic && <Route path="admin/reviews" element={access?.administrator && access.adminReviews
           ? <ReviewsPage service={access.adminReviews} /> : locked} />}
-        {!synthetic && navigation.filter(({ group, path }) =>
-          group === 'Administration' && !['/admin', '/admin/apprentices', '/admin/managers', '/admin/academic', '/admin/deadlines', '/admin/certifications', '/admin/skills', '/admin/reviews'].includes(path),
-        ).map(({ path, title }) => <Route path={path} key={path} element={access?.administrator
-          ? <Placeholder title={title} description="This administration page is planned for a later increment." /> : locked} />)}
+        <Route path="admin/settings" element={access?.administrator
+          ? <AdministratorDiagnostics access={access} checkedAt={workspace.checkedAt} /> : locked} />
         <Route path="analytics" element={synthetic || access ? <Placeholder title="Analytics & reporting"
           description="Reporting is planned for a later phase." /> : locked} />
-        <Route path="settings" element={synthetic || access ? <Placeholder title="Settings"
-          description="No APSI settings are currently available." /> : locked} />
+        <Route path="settings" element={synthetic || access
+          ? <SettingsPage {...{ identity, roles, synthetic, preferences }} /> : locked} />
         <Route path="*" element={<Placeholder title="Page not found" description="Check the address or return to the dashboard." />} />
       </Route>
     </Routes>

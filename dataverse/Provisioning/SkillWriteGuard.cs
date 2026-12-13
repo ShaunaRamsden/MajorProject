@@ -6,10 +6,21 @@ namespace Apsi.Dataverse
 {
     public sealed class SkillWriteGuard : IPlugin
     {
+        private readonly Guid selfServiceExecutor;
+
+        public SkillWriteGuard() { }
+        public SkillWriteGuard(string unsecure, string secure) { Guid.TryParse(secure, out selfServiceExecutor); }
+
         public void Execute(IServiceProvider provider)
         {
-            if (!(provider.GetService(typeof(IPluginExecutionContext)) is IPluginExecutionContext context) ||
-                context.Stage != 20 || context.Mode != 0 || !context.IsInTransaction ||
+            if (!(provider.GetService(typeof(IPluginExecutionContext)) is IPluginExecutionContext context))
+                throw new InvalidPluginExecutionException("The Dataverse execution context is unavailable.");
+            if (SelfServiceWriteGuard.IsSelfServiceChild(context))
+            {
+                if (SelfServiceWriteGuard.AllowChild(context, selfServiceExecutor)) return;
+                throw new InvalidPluginExecutionException("The verified self-service write context is unavailable.");
+            }
+            if (context.Stage != 20 || context.Mode != 0 || !context.IsInTransaction ||
                 context.UserId != context.InitiatingUserId || context.ParentContext == null ||
                 context.ParentContext.InitiatingUserId != context.InitiatingUserId ||
                 !context.InputParameters.TryGetValue("Target", out var raw) || !(raw is Entity target))

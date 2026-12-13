@@ -12,6 +12,8 @@ import type { ManagerAdministration } from './managerAdministration'
 export interface SignedInProfile {
   fullName: string
   firstName: string
+  workAccount?: string
+  preferenceScope?: string
   loadPhoto?: () => Promise<Blob | undefined>
 }
 

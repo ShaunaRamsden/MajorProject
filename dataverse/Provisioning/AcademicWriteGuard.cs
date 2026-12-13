@@ -7,10 +7,20 @@ namespace Apsi.Dataverse
 {
     public sealed class AcademicWriteGuard : IPlugin
     {
+        private readonly Guid selfServiceExecutor;
+
+        public AcademicWriteGuard() { }
+        public AcademicWriteGuard(string unsecure, string secure) { Guid.TryParse(secure, out selfServiceExecutor); }
+
         public void Execute(IServiceProvider provider)
         {
             if (!(provider.GetService(typeof(IPluginExecutionContext)) is IPluginExecutionContext context))
                 throw new InvalidPluginExecutionException("The Dataverse execution context is unavailable.");
+            if (SelfServiceWriteGuard.IsSelfServiceChild(context))
+            {
+                if (SelfServiceWriteGuard.AllowChild(context, selfServiceExecutor)) return;
+                throw new InvalidPluginExecutionException("The verified self-service write context is unavailable.");
+            }
             if (context.Mode != 0 || context.Stage != 20 || !context.IsInTransaction ||
                 context.UserId != context.InitiatingUserId ||
                 !context.InputParameters.TryGetValue("Target", out var raw) || !(raw is Entity target) ||

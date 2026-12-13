@@ -15,6 +15,7 @@ import { dataverseManagerAdministration } from './dataverseManagerAdministration
 import { readManagerProgress } from './dataverseManagerProgress'
 import { readPersonalProgress, readProgress } from './dataverseProgressService'
 import { denied, guid, listDataverseRows, text } from './dataverseReads'
+import { createPreferenceScope } from './preferences'
 import type { WorkspaceService } from './workspaceService'
 
 async function checkAdministration(userId: string) {
@@ -86,10 +87,13 @@ export const dataverseWorkspaceService: WorkspaceService = {
       if (!canAdminister && !personalProfiles.length && !otherProfiles.length) return { kind: 'denied' }
 
       const photoAccountId = user.objectId
+      const preferenceScope = await createPreferenceScope(userId, user.objectId)
       return {
         kind: 'ready',
         identity: {
           fullName,
+          workAccount: user.userPrincipalName?.trim() || undefined,
+          preferenceScope,
           firstName: fullName.split(/\s+/)[0] ?? fullName,
           ...(photoAccountId ? { loadPhoto: () => loadAccountPhoto(guid(photoAccountId)) } : {}),
         },

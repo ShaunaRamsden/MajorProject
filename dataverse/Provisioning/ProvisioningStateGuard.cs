@@ -6,14 +6,25 @@ namespace Apsi.Dataverse
     public sealed class ProvisioningStateGuard : IPlugin
     {
         private readonly Guid reviewExecutor;
+        private readonly Guid selfServiceExecutor;
 
         public ProvisioningStateGuard() { }
-        public ProvisioningStateGuard(string unsecure, string secure) { Guid.TryParse(secure, out reviewExecutor); }
+        public ProvisioningStateGuard(string unsecure, string secure)
+        {
+            var values = secure?.Split('|');
+            Guid.TryParse(values?[0], out reviewExecutor);
+            if (values?.Length == 2) Guid.TryParse(values[1], out selfServiceExecutor);
+        }
 
         public void Execute(IServiceProvider provider)
         {
             if (!(provider.GetService(typeof(IPluginExecutionContext)) is IPluginExecutionContext context))
                 throw new InvalidPluginExecutionException("The Dataverse execution context is unavailable.");
+            if (SelfServiceWriteGuard.IsSelfServiceChild(context))
+            {
+                if (SelfServiceWriteGuard.AllowChild(context, selfServiceExecutor)) return;
+                throw new InvalidPluginExecutionException("The verified self-service write context is unavailable.");
+            }
             var parent = context.ParentContext;
             if (parent != null && ReviewInput.IsAction(parent.MessageName))
             {

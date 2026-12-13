@@ -4,7 +4,7 @@ import type { ProgressResult, ProgressService } from '../services/progressServic
 type ProgressState = ProgressResult | { kind: 'loading' } | { kind: 'error' }
 
 export function useProgress(service?: ProgressService) {
-  const [state, setState] = useState<ProgressState>({ kind: 'loading' })
+  const [loaded, setLoaded] = useState<{ source?: ProgressService; state: ProgressState }>({ source: service, state: { kind: 'loading' } })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -15,9 +15,9 @@ export function useProgress(service?: ProgressService) {
     async function load() {
       try {
         const result = await progressService.getCurrentProgress()
-        if (current) setState(result)
+        if (current) setLoaded({ source: progressService, state: result })
       } catch {
-        if (current) setState({ kind: 'error' })
+        if (current) setLoaded({ source: progressService, state: { kind: 'error' } })
       }
     }
 
@@ -26,9 +26,10 @@ export function useProgress(service?: ProgressService) {
   }, [service, attempt])
 
   function retry() {
-    setState({ kind: 'loading' })
+    setLoaded({ source: service, state: { kind: 'loading' } })
     setAttempt((previous) => previous + 1)
   }
 
+  const state: ProgressState = loaded.source === service ? loaded.state : { kind: 'loading' }
   return { state, retry, refresh: () => setAttempt(previous => previous + 1) }
 }
