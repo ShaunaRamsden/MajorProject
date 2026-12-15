@@ -6,6 +6,11 @@ import { WhoAmIService } from '../generated/services/WhoAmIService'
 import { dataverseWorkspaceService } from '../services/dataverseWorkspaceService'
 import type { Shaunar_apprentices } from '../generated/models/Shaunar_apprenticesModel'
 
+const assignment = vi.hoisted(() => ({ configured: false, read: vi.fn() }))
+vi.mock('../services/dataverseAssignmentOperation', () => ({
+  get hasAssignmentBinding() { return assignment.configured },
+  readAssignmentScope: assignment.read,
+}))
 vi.mock('@microsoft/power-apps/app', () => ({ getContext: vi.fn() }))
 vi.mock('../generated/services/RetrieveUserPrivilegesService', () => ({
   RetrieveUserPrivilegesService: { RetrieveUserPrivileges: vi.fn() },
@@ -28,6 +33,7 @@ const profile = {
 describe('Dataverse workspace service', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    assignment.configured = false
     vi.mocked(getContext).mockResolvedValue({
       user: { fullName: 'Example Manager', systemUserId: caller },
     } as Awaited<ReturnType<typeof getContext>>)
@@ -43,6 +49,24 @@ describe('Dataverse workspace service', () => {
       manager: expect.any(Function), personal: undefined, administrator: undefined,
     })
     expect(RetrieveUserPrivilegesService.RetrieveUserPrivileges).toHaveBeenCalledWith(caller)
+  })
+
+  it('refreshes managed scope for direct drill-through even when the native profile grant remains', async () => {
+    assignment.configured = true
+    assignment.read.mockResolvedValueOnce({ success: true, data: { Assignments: JSON.stringify([
+      { apprenticeId: id, managerId: caller, state: 'assigned' },
+    ]) } }).mockResolvedValueOnce({ success: true, data: { Assignments: '[]' } })
+    const workspace = await dataverseWorkspaceService.getWorkspace()
+    expect(workspace.kind).toBe('ready')
+    if (workspace.kind !== 'ready') throw new Error('Expected a manager workspace.')
+    await expect(workspace.managerProfile?.(id)).rejects.toMatchObject({ kind: 'denied' })
+    expect(assignment.read).toHaveBeenCalledTimes(2)
+  })
+
+  it('denies manager navigation when the managed reader fails after consolidation', async () => {
+    assignment.configured = true
+    assignment.read.mockResolvedValue({ success: false, error: { status: 403 } })
+    await expect(dataverseWorkspaceService.getWorkspace()).resolves.toEqual({ kind: 'denied' })
   })
 
   it('recognises administrative capability and an empty cohort from live privilege depths', async () => {

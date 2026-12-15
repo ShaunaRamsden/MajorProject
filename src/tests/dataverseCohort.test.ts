@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readCohort } from '../services/dataverseCohort'
 
 const reads = vi.hoisted(() => ({
-  marks: vi.fn(), milestones: vi.fn(), certifications: vi.fn(), skills: vi.fn(), shares: vi.fn(), users: vi.fn(),
+  marks: vi.fn(), milestones: vi.fn(), certifications: vi.fn(), skills: vi.fn(), assignments: vi.fn(), users: vi.fn(),
 }))
 vi.mock('../generated/services/Shaunar_academicassessmentrecordsService', () => ({
   Shaunar_academicassessmentrecordsService: { getAll: reads.marks },
@@ -16,8 +16,8 @@ vi.mock('../generated/services/Shaunar_certificationrecordsService', () => ({
 vi.mock('../generated/services/Shaunar_apprenticeskillsService', () => ({
   Shaunar_apprenticeskillsService: { getAll: reads.skills },
 }))
-vi.mock('../generated/services/RetrieveSharedPrincipalsAndAccessService', () => ({
-  RetrieveSharedPrincipalsAndAccessService: { RetrieveSharedPrincipalsAndAccess: reads.shares },
+vi.mock('../services/dataverseAssignmentOperation', () => ({
+  hasAssignmentBinding: true, readAssignmentScope: reads.assignments,
 }))
 vi.mock('../generated/services/SystemusersService', () => ({
   SystemusersService: { getAll: reads.users },
@@ -26,7 +26,7 @@ vi.mock('../generated/services/SystemusersService', () => ({
 const id = '00000000-0000-4000-8000-000000000001'
 const manager = '00000000-0000-4000-8000-000000000002'
 const second = '00000000-0000-4000-8000-000000000003'
-const unmatched = '00000000-0000-4000-8000-000000000004'
+const revision = '00000000-0000-4000-8000-000000000004'
 const profile = { id, name: 'Example Apprentice', programme: 'Software Engineering' }
 const parent = { _shaunar_apprentice_value: id }
 const page = <T>(data: T[], skipToken?: string) => ({ success: true, data, skipToken })
@@ -63,24 +63,19 @@ describe('Dataverse cohort overview', () => {
       ],
     })
     expect(reads.marks).toHaveBeenNthCalledWith(2, expect.objectContaining({ skipToken: 'next' }))
-    expect(reads.shares).not.toHaveBeenCalled()
+    expect(reads.assignments).not.toHaveBeenCalled()
   })
 
-  it('resolves direct Read shares against the enabled APSI Manager role', async () => {
-    reads.shares.mockResolvedValue({ success: true, data: { PrincipalAccesses: [manager, unmatched].map((ownerid) => ({
-      Principal: { '@odata.type': '#Microsoft.Dynamics.CRM.systemuser', ownerid }, AccessMask: 'ReadAccess',
-    })) } })
-    reads.users.mockResolvedValue(page([
-      { systemuserid: manager, fullname: 'Example Manager', isdisabled: false, systemuserroles_association: [{ name: 'APSI Manager' }] },
-      { systemuserid: unmatched, fullname: 'Other Sharer', isdisabled: false, systemuserroles_association: [{ name: 'Basic User' }] },
-    ]))
+  it('resolves the authoritative primary manager for the administrator overview', async () => {
+    reads.assignments.mockResolvedValue({ success: true, data: { Assignments: JSON.stringify([
+      { apprenticeId: id, managerId: manager, revision, state: 'assigned' },
+    ]) } })
+    reads.users.mockResolvedValue(page([{ systemuserid: manager, fullname: 'Example Manager' }]))
     await expect(readCohort([profile], true)).resolves.toMatchObject({
       assignmentsUnavailable: false, apprentices: [{ managers: ['Example Manager'] }],
     })
-    expect(String(reads.shares.mock.calls[0]?.[0])).toBe(JSON.stringify({ '@odata.id': `shaunar_apprentices(${id})` }))
-    expect(reads.users).toHaveBeenCalledWith(expect.objectContaining({
-      expand: ['systemuserroles_association($select=name)'],
-    }))
+    expect(reads.assignments).toHaveBeenCalledWith(id, true)
+    expect(reads.users).toHaveBeenCalledWith(expect.objectContaining({ filter: `systemuserid eq ${manager}` }))
   })
 
   it('reports certification progress and expiry by authorised apprentice', async () => {
@@ -98,8 +93,8 @@ describe('Dataverse cohort overview', () => {
     await expect(readCohort([profile], false)).rejects.toThrow('outside the cohort')
   })
 
-  it('reports optional share lookup failures without replacing verified metrics', async () => {
-    reads.shares.mockRejectedValue(new Error('Share lookup failed'))
+  it('reports optional assignment lookup failures without replacing verified metrics', async () => {
+    reads.assignments.mockRejectedValue(new Error('Assignment lookup failed'))
     await expect(readCohort([profile], true)).resolves.toMatchObject({
       assignmentsUnavailable: true, apprentices: [{ id, average: null, managers: undefined }],
     })

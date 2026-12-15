@@ -1,3 +1,5 @@
+import { hasAssignmentBinding } from './dataverseAssignmentOperation'
+import { readManagerApprenticeIds } from './dataverseManagerAssignments'
 import { createReviewReader } from './dataverseReviews'
 import { readAssignedSkills } from './dataverseSkillRecords'
 import { dataverseSkillsAdministration } from './dataverseSkillsAdministration'
@@ -77,8 +79,17 @@ export const dataverseWorkspaceService: WorkspaceService = {
       ])
       const personalProfiles = profiles.filter((profile) => profile.userId === userId)
       if (personalProfiles.length > 1) throw new Error('Multiple Dataverse profiles match the signed-in user.')
-      const otherProfiles = profiles.filter((profile) => profile.userId !== userId)
-      const loadManagerProfiles = async () => (await readProfiles()).filter((profile) => profile.userId !== userId)
+      async function scopeManagerProfiles(rows: Awaited<ReturnType<typeof readProfiles>>) {
+        const other = rows.filter(profile => profile.userId !== userId)
+        if (!hasAssignmentBinding) return other
+        const assigned = await readManagerApprenticeIds(other.map(profile => profile.id), userId)
+        return other.filter(profile => assigned.has(profile.id))
+      }
+      const otherProfiles = await scopeManagerProfiles(profiles).catch((error: unknown) => {
+        if (canAdminister || personalProfiles.length) return []
+        throw error
+      })
+      const loadManagerProfiles = async () => scopeManagerProfiles(await readProfiles())
       const managerProgress = async (id: string) => {
         const currentProfiles = await loadManagerProfiles()
         return readManagerProgress(id, new Set(currentProfiles.map(profile => profile.id)), userId)

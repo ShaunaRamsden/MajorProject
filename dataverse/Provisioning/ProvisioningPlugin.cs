@@ -37,6 +37,13 @@ namespace Apsi.Dataverse
         {
             if (!(provider.GetService(typeof(IPluginExecutionContext)) is IPluginExecutionContext context))
                 throw Refuse("The Dataverse execution context is unavailable.");
+            if (context.MessageName == ReadAssignments)
+            {
+                if (!(provider.GetService(typeof(IOrganizationServiceFactory)) is IOrganizationServiceFactory readFactory))
+                    throw Refuse("The Dataverse caller service is unavailable.");
+                ReadAssignmentScope(context, readFactory);
+                return;
+            }
             if (context.Mode != 0 || !context.IsInTransaction || context.UserId != context.InitiatingUserId)
                 throw Refuse("The operation requires the initiating caller and a synchronous Dataverse transaction.");
 
@@ -446,7 +453,7 @@ namespace Apsi.Dataverse
         {
             var columns = entity switch
             {
-                Assignment => new[] { Team, Manager, Generation, "versionnumber" },
+                Assignment => new[] { Team, Manager, Generation, "shaunar_coordinationtoken", "versionnumber" },
                 Receipt => new[] { "shaunar_initiator", "shaunar_operation", "shaunar_payloadhash", "shaunar_resultrecordid" },
                 _ => Array.Empty<string>(),
             };

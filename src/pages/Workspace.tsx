@@ -84,7 +84,7 @@ export function Workspace({ identity, load, administration = false, managerDrill
           </article>
         ))}
       </section>
-      <Panel title={managerDrilldown ? 'Apprentice directory' : 'Apprentice overview'} description={administration ? 'Manager names reflect direct Dataverse shares to users with the APSI Manager role.' : undefined}
+      <Panel title={managerDrilldown ? 'Apprentice directory' : 'Apprentice overview'} description={administration ? 'Manager names come from verified Manager Assignment records.' : undefined}
         link={administration ? { to: '/admin/apprentices', label: 'Manage apprentices' } : undefined}>
         {assignmentsUnavailable && <p className="empty-copy" role="status">Manager assignments could not be verified.</p>}
         {managerDrilldown && <div className="filter-bar">
@@ -100,11 +100,11 @@ export function Workspace({ identity, load, administration = false, managerDrill
           { title: 'Completed milestones', cell: (row) => row.completedMilestones ?? '—' },
           { title: 'Certifications achieved', cell: (row) => `${row.achieved} / ${row.certifications}` },
           { title: 'Skills evidenced', cell: (row) => managerDrilldown ? <Link className="text-link" to={`/manager/apprentices/${row.id}/skills`}
-            aria-label={`${row.name} skills, ${row.evidenced} of ${row.skills} evidenced`}>{row.evidenced} / {row.skills}</Link> : `${row.evidenced} / ${row.skills}` },
+            aria-label={`${row.evidenced} / ${row.skills} skills evidenced for ${row.name}`}>{row.evidenced} / {row.skills}</Link> : `${row.evidenced} / ${row.skills}` },
           ...(administration ? [{
             title: 'Manager',
             cell: (row: CohortOverview['apprentices'][number]) =>
-              row.managers?.length ? row.managers.join(', ') : assignmentsUnavailable ? 'Unavailable' : 'No direct share',
+              row.managers?.length ? row.managers.join(', ') : !row.managers ? 'Unavailable' : 'Unassigned',
           }] : []),
         ]} empty={term ? 'No apprentices match your search.' : 'No apprentice profiles are available.'} />
       </Panel>

@@ -7,19 +7,22 @@ namespace Apsi.Dataverse
     {
         private readonly Guid reviewExecutor;
         private readonly Guid selfServiceExecutor;
+        private readonly Guid onboardingExecutor;
 
         public ProvisioningStateGuard() { }
         public ProvisioningStateGuard(string unsecure, string secure)
         {
             var values = secure?.Split('|');
             Guid.TryParse(values?[0], out reviewExecutor);
-            if (values?.Length == 2) Guid.TryParse(values[1], out selfServiceExecutor);
+            if (values?.Length >= 2) Guid.TryParse(values[1], out selfServiceExecutor);
+            if (values?.Length == 3) Guid.TryParse(values[2], out onboardingExecutor);
         }
 
         public void Execute(IServiceProvider provider)
         {
             if (!(provider.GetService(typeof(IPluginExecutionContext)) is IPluginExecutionContext context))
                 throw new InvalidPluginExecutionException("The Dataverse execution context is unavailable.");
+            if (ApprenticeOnboardingStep.IsAssignmentCreate(context, onboardingExecutor)) return;
             if (SelfServiceWriteGuard.IsSelfServiceChild(context))
             {
                 if (SelfServiceWriteGuard.AllowChild(context, selfServiceExecutor)) return;

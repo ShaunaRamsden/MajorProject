@@ -1,12 +1,43 @@
 import { SystemusersService as Users } from '../generated/services/SystemusersService'
+import { hasAssignmentBinding, readAssignmentScope } from './dataverseAssignmentOperation'
 import { guid, listDataverseRows, text } from './dataverseReads'
-import { readDirectUserShares } from './dataverseRecordShares'
+import type { ApprenticeAssignment } from './managerAdministration'
 
-interface SharedUser {
-  systemuserid: string
-  fullname?: string
-  isdisabled?: boolean
-  systemuserroles_association?: { name: string }[]
+interface AssignmentRow {
+  state: ApprenticeAssignment['state']
+  managerId: string | null
+  revision?: string
+}
+
+export async function readAssignmentRows(apprenticeIds: string[], administrator: boolean) {
+  const ids = [...new Set(apprenticeIds.map(guid))]
+  if (ids.length && !hasAssignmentBinding) throw new Error('Manager assignments are unavailable.')
+  const rows = new Map<string, AssignmentRow>()
+  for (let offset = 0; offset < ids.length; offset += 40) {
+    const batch = ids.slice(offset, offset + 40)
+    const result = await readAssignmentScope(batch.join(','), administrator)
+    if (!result.success) throw result.error ?? new Error('Manager assignments are unavailable.')
+    const payload: unknown = JSON.parse(result.data.Assignments)
+    if (!Array.isArray(payload)) throw new Error('Invalid Dataverse assignment response.')
+    for (const row of payload as Record<string, unknown>[]) {
+      const id = guid(row.apprenticeId)
+      const { state } = row
+      const managerId = row.managerId == null ? null : guid(row.managerId)
+      const revision = row.revision == null ? undefined : guid(row.revision)
+      if (!batch.includes(id) || rows.has(id) || (state !== 'assigned' && state !== 'unassigned' && state !== 'review') ||
+          (state === 'assigned' && !managerId) || (state === 'unassigned' && managerId) ||
+          (administrator ? (state === 'review') === Boolean(revision) : state !== 'assigned' || revision)) {
+        throw new Error('Invalid Dataverse assignment response.')
+      }
+      rows.set(id, { state, managerId, revision })
+    }
+  }
+  return rows
+}
+
+export async function readManagerApprenticeIds(apprenticeIds: string[], caller: string) {
+  const rows = await readAssignmentRows(apprenticeIds, false)
+  return new Set([...rows].filter(([, row]) => row.managerId === caller).map(([id]) => id))
 }
 
 export async function readManagerAssignments(apprenticeIds: string[]) {
@@ -15,37 +46,26 @@ export async function readManagerAssignments(apprenticeIds: string[]) {
 }
 
 export async function readManagerIdentities(apprenticeIds: string[]) {
-  const sharesByApprentice = new Map<string, string[]>()
-  for (let offset = 0; offset < apprenticeIds.length; offset += 6) {
-    await Promise.all(apprenticeIds.slice(offset, offset + 6).map(async (id) => {
-      const shares = await readDirectUserShares('shaunar_apprentices', id)
-      const userIds = shares.filter(({ rights }) => rights.includes('ReadAccess')).map(({ id }) => id)
-      sharesByApprentice.set(id, [...new Set(userIds)])
-    }))
-  }
-
-  const sharedUserIds = [...new Set([...sharesByApprentice.values()].flat())]
+  const rows = await readAssignmentRows(apprenticeIds, true)
   const managers = new Map<string, string>()
-  for (let offset = 0; offset < sharedUserIds.length; offset += 40) {
-    const ids = sharedUserIds.slice(offset, offset + 40)
-    const filter = ids.map((id) => `systemuserid eq ${id}`).join(' or ')
-    const users = await listDataverseRows(Users.getAll<SharedUser>, ['systemuserid', 'fullname', 'isdisabled'],
-      filter, ['systemuserroles_association($select=name)'])
-    const usersById = new Map(users.map((user) => [guid(user.systemuserid), user]))
-    for (const id of ids) {
-      const user = usersById.get(id)
-      if (!user || !Array.isArray(user.systemuserroles_association)) {
-        throw new Error('Dataverse did not return a complete manager role lookup.')
-      }
-      if (user.isdisabled === false && user.systemuserroles_association.some((role) => role.name === 'APSI Manager')) {
-        managers.set(id, text(user.fullname))
-      }
+  const managerIds = [...new Set([...rows.values()].flatMap(row => row.state === 'assigned' && row.managerId ? [row.managerId] : []))]
+  for (let offset = 0; offset < managerIds.length; offset += 40) {
+    const batch = managerIds.slice(offset, offset + 40)
+    const users = await listDataverseRows(Users.getAll, ['systemuserid', 'fullname'],
+      batch.map(id => `systemuserid eq ${id}`).join(' or '))
+    for (const user of users) {
+      const id = guid(user.systemuserid)
+      if (!batch.includes(id) || managers.has(id)) throw new Error('Invalid Dataverse manager lookup.')
+      managers.set(id, text(user.fullname))
     }
   }
-  return new Map([...sharesByApprentice].map(([id, users]) => [
-    id, users.flatMap(user => {
-      const name = managers.get(user)
-      return name ? [{ id: user, name }] : []
-    }).sort((a, b) => a.name.localeCompare(b.name, 'en-GB')),
-  ]))
+  const identities = new Map<string, { id: string; name: string }[]>()
+  for (const [id, row] of rows) {
+    if (row.state === 'unassigned') identities.set(id, [])
+    if (row.state === 'assigned' && row.managerId) {
+      const name = managers.get(row.managerId)
+      if (name) identities.set(id, [{ id: row.managerId, name }])
+    }
+  }
+  return identities
 }

@@ -57,7 +57,7 @@ export function ManagersPage({ service }: { service: ManagerAdministration }) {
     ['Unassigned apprentices', unassigned.length], ['Needs review', review.length]] as const
   return (
     <div className="page-stack">
-      <PageHeading title="Managers" description="Review direct Read shares for APSI managers across apprentice profiles and related records." />
+      <PageHeading title="Managers" description="Review primary manager assignments for apprentice profiles." />
       {success && <p className="admin-notice" role="status">The assignment change was verified.</p>}
       <section className="metric-grid" aria-label="Manager assignment statistics">
         {totals.map(([name, value]) => <article className="metric" key={name}><h2>{name}</h2><p className="metric-value">{value}</p></article>)}
@@ -78,15 +78,14 @@ export function ManagersPage({ service }: { service: ManagerAdministration }) {
           { title: 'Eligibility', cell: (row) => <Status tone={row.eligible ? 'green' : 'neutral'}>{row.eligible ? 'Eligible' : 'Unavailable'}</Status> },
         ]} empty={managers.length ? 'No managers match your filters.' : 'No APSI managers were found.'} />
       </Panel>
-      <Panel title="Unassigned apprentices" description={service.change ? 'These profiles have no primary manager in the verified assignment service.'
-        : 'No direct shares to an APSI Manager were found on these profiles or their related records.'}>
+      <Panel title="Unassigned apprentices" description="These profiles have a verified assignment record with no primary manager.">
         <AssignmentTable label="Unassigned apprentices" rows={unassigned} />
       </Panel>
       {review.length > 0 && <Panel title="Assignments needing review"
-        description="Multiple managers, incomplete shares, excess rights or an ineligible manager need review.">
+        description="Review missing or invalid assignment records and ineligible managers.">
         <RecordTable label="Assignments needing review" rows={review} columns={[
           { title: 'Apprentice', cell: (row) => <Link className="text-link" to={`/admin/apprentices/${row.id}`}>{row.name}</Link> },
-          { title: 'Managers with observed shares', cell: (row) => row.managerIds.map((id) => managerNames.get(id)).join(', ') },
+          { title: 'Recorded manager', cell: (row) => row.managerIds.map((id) => managerNames.get(id)).join(', ') },
         ]} empty="No assignments need review." />
       </Panel>}
       {service.change ? <ManagerAssignmentEditor directory={state.data} change={service.change} onRefresh={retry} onVerified={() => {
@@ -110,10 +109,10 @@ export function ManagerProfilePage({ service }: { service: ManagerAdministration
     <div className="page-stack">
       <Link className="text-link" to="/admin/managers">Back to managers</Link>
       <PageHeading title={manager.name} description={manager.eligible ? 'Eligible APSI manager' : 'This APSI manager is unavailable for assignments.'} />
-      <Panel title="Verified apprentices" description={`${assigned.length} with ${service.change ? 'managed' : 'direct'} Read access verified across related records`}>
+      <Panel title="Verified apprentices" description={`${assigned.length} with this manager recorded as primary`}>
         <AssignmentTable label="Verified apprentices" rows={assigned} />
       </Panel>
-      {review.length > 0 && <Panel title="Shares needing review"><AssignmentTable label="Shares needing review" rows={review} /></Panel>}
+      {review.length > 0 && <Panel title="Assignments needing review"><AssignmentTable label="Assignments needing review" rows={review} /></Panel>}
     </div>
   )
 }

@@ -37,7 +37,7 @@ export function ApprenticeProfilePage({ service }: { service: ApprenticeAdminist
           <div><dt>Start date</dt><dd><time dateTime={profile.startDate}>{formatDate(profile.startDate)}</time></dd></div>
           <div><dt>Expected completion date</dt><dd><time dateTime={profile.expectedCompletionDate}>{formatDate(profile.expectedCompletionDate)}</time></dd></div>
           <div><dt>Apprenticeship status</dt><dd><ApprenticeshipBadge status={profile.status} /></dd></div>
-          <div><dt>Manager</dt><dd>{managers ? managers.join(', ') || 'No direct APSI manager share' : 'Unavailable'}</dd></div>
+          <div><dt>Manager</dt><dd>{managers ? managers.join(', ') || 'Unassigned' : 'Unavailable'}</dd></div>
           <div><dt>Record state</dt><dd>{profile.active ? 'Active' : 'Inactive'}</dd></div>
         </dl>
         <p className="empty-copy">Deactivation requires an approved retention policy.</p>

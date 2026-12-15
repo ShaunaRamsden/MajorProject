@@ -316,6 +316,75 @@ approvedContext.ExecutingUser = executor;
 approvedContext.Caller = owner;
 SelfCheck(!SelfServiceWriteGuard.AllowChild(approvedWrite, executor));
 
+var onboardExecutor = Guid.NewGuid();
+var onboardParent = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+var onboard = (GuardContext)onboardParent;
+onboard.Step = 40;
+onboard.Message = "Create";
+onboard.Table = "shaunar_apprentice";
+onboard.Id = Guid.NewGuid();
+onboard.Caller = reviewer;
+onboard.ExecutingUser = onboardExecutor;
+onboard.Input["Target"] = new Entity(onboard.Table);
+SelfCheck(ApprenticeOnboardingStep.IsOnboarding(onboardParent, onboardExecutor));
+SelfCheck(!ApprenticeOnboardingStep.IsOnboarding(onboardParent, Guid.Empty));
+
+var initialise = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+var initialiseData = (GuardContext)initialise;
+initialiseData.Message = "Create";
+initialiseData.Table = "shaunar_managerassignment";
+initialiseData.Caller = reviewer;
+initialiseData.ExecutingUser = onboardExecutor;
+initialiseData.Parent = onboardParent;
+var newAssignment = new Entity(initialiseData.Table)
+{
+    ["shaunar_name"] = "Fictional access team",
+    ["shaunar_apprentice"] = new EntityReference(onboard.Table, onboard.Id),
+    ["shaunar_accessteam"] = new EntityReference("team", onboard.Id),
+    ["shaunar_assignmentgeneration"] = Guid.NewGuid().ToString("D"),
+    ["shaunar_coordinationtoken"] = Guid.NewGuid().ToString("D"),
+};
+initialiseData.Input["Target"] = newAssignment;
+SelfCheck(ApprenticeOnboardingStep.IsAssignmentCreate(initialise, onboardExecutor));
+new ProvisioningStateGuard("", $"{Guid.NewGuid():D}|{Guid.NewGuid():D}|{onboardExecutor:D}").Execute(new ContextOnlyProvider(initialise));
+passed++;
+SelfCheck(!ApprenticeOnboardingStep.IsAssignmentCreate(initialise, reviewer));
+newAssignment["shaunar_primarymanager"] = new EntityReference("systemuser", Guid.NewGuid());
+SelfCheck(!ApprenticeOnboardingStep.IsAssignmentCreate(initialise, onboardExecutor));
+newAssignment.Attributes.Remove("shaunar_primarymanager");
+newAssignment["shaunar_accessteam"] = new EntityReference("team", Guid.NewGuid());
+SelfCheck(!ApprenticeOnboardingStep.IsAssignmentCreate(initialise, onboardExecutor));
+newAssignment["shaunar_accessteam"] = new EntityReference("team", onboard.Id);
+initialiseData.Parent = null;
+SelfCheck(!ApprenticeOnboardingStep.IsAssignmentCreate(initialise, onboardExecutor));
+initialiseData.Parent = onboardParent;
+onboard.Transaction = false;
+SelfCheck(!ApprenticeOnboardingStep.IsAssignmentCreate(initialise, onboardExecutor));
+
+var scopeId = Guid.NewGuid();
+SelfCheck(ProvisioningPlugin.ParseAssignmentScope(scopeId.ToString("D")).Contains(scopeId));
+foreach (var invalid in new[] { "", Guid.Empty.ToString("D"), $"{scopeId:D},{scopeId:D}", new string('a', 1480) })
+{
+    try
+    {
+        ProvisioningPlugin.ParseAssignmentScope(invalid);
+        throw new Exception("An invalid assignment scope was accepted.");
+    }
+    catch (InvalidPluginExecutionException) { passed++; }
+}
+var readContext = DispatchProxy.Create<IPluginExecutionContext, GuardContext>();
+var readData = (GuardContext)readContext;
+readData.Step = 30;
+readData.Message = ProvisioningPlugin.ReadAssignments;
+readData.Caller = user;
+readData.ExecutingUser = reviewer;
+try
+{
+    new ProvisioningPlugin().Execute(new ReadContextProvider(readContext));
+    throw new Exception("An impersonated assignment read was accepted.");
+}
+catch (InvalidPluginExecutionException) { passed++; }
+
 Console.WriteLine($"Passed {passed} plug-in input and execution-context checks.");
 
 public class FakeContext : DispatchProxy
@@ -326,6 +395,7 @@ public class FakeContext : DispatchProxy
         "get_Stage" => 20,
         "get_IsInTransaction" => false,
         "get_ParentContext" => null,
+        "get_MessageName" => "",
         _ => throw new InvalidOperationException("Unexpected execution-context call."),
     };
 }
@@ -336,6 +406,8 @@ public class GuardContext : DispatchProxy
     public Guid Caller { get; set; }
     public string Message { get; set; } = "";
     public string Table { get; set; } = "";
+    public Guid Id { get; set; }
+    public bool Transaction { get; set; } = true;
     public IPluginExecutionContext? Parent { get; set; }
     public ParameterCollection Input { get; } = new ParameterCollection();
     public EntityImageCollection Images { get; } = new EntityImageCollection();
@@ -343,12 +415,13 @@ public class GuardContext : DispatchProxy
     {
         "get_Mode" => 0,
         "get_Stage" => Step,
-        "get_IsInTransaction" => true,
+        "get_IsInTransaction" => Transaction,
         "get_ParentContext" => Parent,
         "get_UserId" => ExecutingUser ?? Caller,
         "get_InitiatingUserId" => Caller,
         "get_MessageName" => Message,
         "get_PrimaryEntityName" => Table,
+        "get_PrimaryEntityId" => Id,
         "get_InputParameters" => Input,
         "get_PreEntityImages" => Images,
         _ => throw new InvalidOperationException("Unexpected guard context call."),
@@ -361,4 +434,14 @@ internal sealed class ContextOnlyProvider : IServiceProvider
     internal ContextOnlyProvider(IPluginExecutionContext context) { this.context = context; }
     public object GetService(Type serviceType) => serviceType == typeof(IPluginExecutionContext)
         ? context : throw new InvalidOperationException("Non-transactional calls must not create a service.");
+}
+
+internal sealed class ReadContextProvider : IServiceProvider
+{
+    private readonly IPluginExecutionContext context;
+    internal ReadContextProvider(IPluginExecutionContext context) { this.context = context; }
+    public object GetService(Type serviceType) => serviceType == typeof(IPluginExecutionContext)
+        ? context : serviceType == typeof(IOrganizationServiceFactory)
+            ? DispatchProxy.Create<IOrganizationServiceFactory, FakeContext>()
+            : throw new InvalidOperationException("Unexpected reader service request.");
 }
